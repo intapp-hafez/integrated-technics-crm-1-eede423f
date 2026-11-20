@@ -55,7 +55,7 @@ export function ManagerReportsPage() {
   const { t, dir } = useI18n();
   const isAr = dir === "rtl";
   const navigate = useNavigate();
-  const { activities, leads, history } = useStoreState();
+  const { activities, leads, history, users } = useStoreState();
   const { teamEmployees: employees, includesLead, includesActivity } = useMyTeam();
 
   const [period, setPeriod] = useState<PeriodKey>("thisMonth");
@@ -156,9 +156,33 @@ export function ManagerReportsPage() {
       .sort((a, b) => (b.value || 0) - (a.value || 0));
   }, [filteredLeads]);
 
-  // Per-employee performance data
+  // Per-employee performance data (exclude admins and managers from sales reps table)
   const report = useMemo(() => {
-    return employees.map((e) => {
+    return employees
+      .filter((e) => {
+        const nameLower = (e.name || "").trim().toLowerCase();
+        const emailLower = (e.email || "").trim().toLowerCase();
+        const roleLower = (e.role || "").trim().toLowerCase();
+        if (
+          roleLower.includes("manager") ||
+          roleLower.includes("admin") ||
+          roleLower.includes("director") ||
+          roleLower.includes("head") ||
+          roleLower.includes("ceo") ||
+          nameLower === "admin" ||
+          nameLower.includes("admin")
+        ) {
+          return false;
+        }
+        const u = users?.find(
+          (usr) =>
+            (emailLower && usr.email?.toLowerCase() === emailLower) ||
+            (nameLower && usr.name?.toLowerCase() === nameLower),
+        );
+        if (u && (u.role === "admin" || u.role === "manager")) return false;
+        return true;
+      })
+      .map((e) => {
       const myLeads = filteredLeads.filter(
         (l) => (l.owner || "").toLowerCase() === (e.name || "").toLowerCase(),
       );

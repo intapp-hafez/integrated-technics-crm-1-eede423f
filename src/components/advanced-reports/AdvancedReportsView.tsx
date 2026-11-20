@@ -54,7 +54,7 @@ interface Props {
 export function AdvancedReportsView({ panel }: Props) {
   const { dir, lang } = useI18n();
   const isAr = dir === "rtl" || lang === "ar";
-  const { leads, activities, projects, employees, settings } = useStoreState();
+  const { leads, activities, projects, employees, settings, users } = useStoreState();
   const { profile, user: authUser } = useAuth();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
@@ -145,6 +145,68 @@ export function AdvancedReportsView({ panel }: Props) {
   // 2. SALES PERFORMANCE & LEAGUE TABLE
   // ─────────────────────────────────────────────────────────────
   const repPerformance = useMemo(() => {
+    // Helper to identify if someone is an admin, manager, director, or unassigned
+    const isAdminOrManager = (nameOrEmail?: string, empObj?: any) => {
+      if (!nameOrEmail && !empObj) return true;
+      const cleanName = (empObj?.name || nameOrEmail || "").trim().toLowerCase();
+      const cleanEmail = (empObj?.email || "").trim().toLowerCase();
+      const roleStr = (empObj?.role || "").trim().toLowerCase();
+
+      if (
+        !cleanName ||
+        cleanName === "unassigned" ||
+        cleanName === "-" ||
+        cleanName === "admin" ||
+        cleanName.includes("administrator") ||
+        cleanName.includes("admin") ||
+        cleanName.includes("manager") ||
+        cleanName.includes("director") ||
+        cleanName.includes("head") ||
+        cleanName.includes("ceo") ||
+        roleStr.includes("admin") ||
+        roleStr.includes("manager") ||
+        roleStr.includes("director") ||
+        roleStr.includes("head") ||
+        roleStr.includes("ceo")
+      ) {
+        return true;
+      }
+
+      // Check users table
+      const matchedUser = users?.find(
+        (u) =>
+          (cleanEmail && u.email?.trim().toLowerCase() === cleanEmail) ||
+          (cleanName && u.name?.trim().toLowerCase() === cleanName) ||
+          (empObj?.id && u.id === empObj.id),
+      );
+      if (matchedUser && (matchedUser.role === "admin" || matchedUser.role === "manager")) {
+        return true;
+      }
+
+      // Check employees table if not provided as empObj
+      if (!empObj) {
+        const matchedEmp = employees.find(
+          (e) =>
+            (cleanName && e.name?.trim().toLowerCase() === cleanName) ||
+            (cleanEmail && e.email?.trim().toLowerCase() === cleanEmail),
+        );
+        if (matchedEmp) {
+          const eRole = (matchedEmp.role || "").toLowerCase();
+          if (
+            eRole.includes("admin") ||
+            eRole.includes("manager") ||
+            eRole.includes("director") ||
+            eRole.includes("head") ||
+            eRole.includes("ceo")
+          ) {
+            return true;
+          }
+        }
+      }
+
+      return false;
+    };
+
     const ownerMap: Record<string, {
       name: string;
       quota: number;
@@ -155,22 +217,27 @@ export function AdvancedReportsView({ panel }: Props) {
       activitiesCount: number;
     }> = {};
 
+    // 1. Only initialize verified sales representatives (exclude admin and manager)
     employees.forEach((emp: any) => {
-      if (emp?.name) {
-        ownerMap[emp.name] = {
-          name: emp.name,
-          quota: emp.target || 500000,
-          won: 0,
-          openCount: 0,
-          wonCount: 0,
-          lostCount: 0,
-          activitiesCount: 0,
-        };
-      }
+      if (!emp?.name) return;
+      if ((emp as any).status === "inactive") return;
+      if (isAdminOrManager(emp.name, emp)) return;
+
+      ownerMap[emp.name] = {
+        name: emp.name,
+        quota: emp.target || 500000,
+        won: 0,
+        openCount: 0,
+        wonCount: 0,
+        lostCount: 0,
+        activitiesCount: 0,
+      };
     });
 
+    // 2. Only attribute leads to verified sales reps (ignore admin/manager/unassigned owners)
     leads.forEach((l) => {
-      const ow = l.owner || "Unassigned";
+      const ow = l.owner;
+      if (!ow || isAdminOrManager(ow)) return;
       if (!ownerMap[ow]) {
         ownerMap[ow] = {
           name: ow,
@@ -192,6 +259,7 @@ export function AdvancedReportsView({ panel }: Props) {
       }
     });
 
+    // 3. Attribute activities for verified sales reps
     activities.forEach((act) => {
       const ow = act.owner || (act as any).createdByName;
       if (ow && ownerMap[ow]) {
@@ -200,6 +268,7 @@ export function AdvancedReportsView({ panel }: Props) {
     });
 
     return Object.values(ownerMap)
+      .filter((rep) => !isAdminOrManager(rep.name))
       .map((rep) => {
         const attainment = Number(((rep.won / rep.quota) * 100).toFixed(1));
         const totalClosed = rep.wonCount + rep.lostCount;
@@ -216,7 +285,7 @@ export function AdvancedReportsView({ panel }: Props) {
         };
       })
       .sort((a, b) => b.won - a.won);
-  }, [leads, activities, employees]);
+  }, [leads, activities, employees, users]);
 
   // ─────────────────────────────────────────────────────────────
   // 3. DATA QUALITY AUDIT COMPUTATIONS

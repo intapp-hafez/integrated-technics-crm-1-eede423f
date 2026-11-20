@@ -37,7 +37,7 @@ export const Route = createFileRoute("/manager/")({
 
 function ManagerDashboard() {
   const { t, dir } = useI18n();
-  const { activities: storeActivities, leads: storeLeads, history } = useStoreState();
+  const { activities: storeActivities, leads: storeLeads, history, users } = useStoreState();
   const { teamEmployees: employees, includesLead, includesActivity, myProfileId } = useMyTeam();
   const { profile } = useAuth();
   const meName = profile?.full_name_en || profile?.full_name_ar || "";
@@ -68,8 +68,33 @@ function ManagerDashboard() {
   );
 
   const myEmployees = useMemo(
-    () => (managerEmployee ? employees.filter((e: any) => e.id !== managerEmployee.id) : employees),
-    [employees, managerEmployee],
+    () =>
+      employees.filter((e: any) => {
+        if (managerEmployee && e.id === managerEmployee.id) return false;
+        if (myProfileId && e.id === myProfileId) return false;
+        const nameLower = (e.name || "").trim().toLowerCase();
+        const emailLower = (e.email || "").trim().toLowerCase();
+        const roleLower = (e.role || "").trim().toLowerCase();
+        if (
+          roleLower.includes("manager") ||
+          roleLower.includes("admin") ||
+          roleLower.includes("director") ||
+          roleLower.includes("head") ||
+          roleLower.includes("ceo") ||
+          nameLower === "admin" ||
+          nameLower.includes("admin")
+        ) {
+          return false;
+        }
+        const u = users?.find(
+          (usr) =>
+            (emailLower && usr.email?.toLowerCase() === emailLower) ||
+            (nameLower && usr.name?.toLowerCase() === nameLower),
+        );
+        if (u && (u.role === "admin" || u.role === "manager")) return false;
+        return true;
+      }),
+    [employees, managerEmployee, myProfileId, users],
   );
 
   const activeEmployees = useMemo(
