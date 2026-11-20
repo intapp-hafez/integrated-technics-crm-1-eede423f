@@ -308,9 +308,9 @@ export function EmployeeTargetsCard({
   };
   const tenureDays = startDate
     ? Math.max(
-        0,
-        Math.floor((Date.now() - new Date(startDate + "T00:00:00Z").getTime()) / 86400_000),
-      )
+      0,
+      Math.floor((Date.now() - new Date(startDate + "T00:00:00Z").getTime()) / 86400_000),
+    )
     : null;
 
   const meetingsPct = meetingsTarget > 0 ? Math.min(100, (meetingsDone / meetingsTarget) * 100) : 0;
@@ -485,30 +485,27 @@ export function EmployeeTargetsCard({
               return (
                 <div
                   key={qn}
-                  className={`group rounded-2xl p-5 transition-all duration-300 cursor-default ${
-                    isFuture
-                      ? "bg-secondary/20 border border-dashed border-border opacity-60"
-                      : "bg-secondary/40 border border-transparent hover:bg-card hover:shadow-lg hover:shadow-primary/5 hover:border-border"
-                  }`}
+                  className={`group rounded-2xl p-5 transition-all duration-300 cursor-default ${isFuture
+                    ? "bg-secondary/20 border border-dashed border-border opacity-60"
+                    : "bg-secondary/40 border border-transparent hover:bg-card hover:shadow-lg hover:shadow-primary/5 hover:border-border"
+                    }`}
                 >
                   <div className="flex justify-between items-center mb-4 gap-2">
                     <span
-                      className={`text-[10px] font-black uppercase ${isAr ? "" : "tracking-widest"} transition-colors ${
-                        isFuture
-                          ? "text-muted-foreground"
-                          : "text-muted-foreground group-hover:text-primary"
-                      }`}
+                      className={`text-[10px] font-black uppercase ${isAr ? "" : "tracking-widest"} transition-colors ${isFuture
+                        ? "text-muted-foreground"
+                        : "text-muted-foreground group-hover:text-primary"
+                        }`}
                     >
                       {isAr ? `${L.focus} الربع ${qn}` : `Q${qn} ${L.focus}`}
                     </span>
                     <div
-                      className={`w-2 h-2 rounded-full shrink-0 ${
-                        isPast
-                          ? "bg-emerald-500 ring-4 ring-emerald-500/20"
-                          : isCurrent
-                            ? "bg-primary animate-pulse ring-4 ring-primary/20"
-                            : "bg-muted-foreground/30"
-                      }`}
+                      className={`w-2 h-2 rounded-full shrink-0 ${isPast
+                        ? "bg-emerald-500 ring-4 ring-emerald-500/20"
+                        : isCurrent
+                          ? "bg-primary animate-pulse ring-4 ring-primary/20"
+                          : "bg-muted-foreground/30"
+                        }`}
                     />
                   </div>
                   <p
@@ -528,13 +525,12 @@ export function EmployeeTargetsCard({
                   </p>
                   <div className="flex w-full bg-secondary rounded-full h-1.5 overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        isPast
-                          ? "bg-emerald-500"
-                          : isCurrent
-                            ? "bg-primary"
-                            : "bg-muted-foreground/20"
-                      }`}
+                      className={`h-full rounded-full transition-all duration-500 ${isPast
+                        ? "bg-emerald-500"
+                        : isCurrent
+                          ? "bg-primary"
+                          : "bg-muted-foreground/20"
+                        }`}
                       style={
                         isCurrent
                           ? { width: `${pct}%` }

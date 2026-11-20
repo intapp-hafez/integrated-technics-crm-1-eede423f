@@ -35,6 +35,7 @@ import {
   ChevronRight,
   PanelLeftClose,
   PanelLeftOpen,
+  BarChart3,
 } from "lucide-react";
 import logo from "@/assets/logo.png";
 import { LangToggle, useI18n } from "@/lib/i18n";
@@ -67,6 +68,7 @@ const adminNav: NavItem[] = [
   { to: "/admin/attendance", icon: Clock4, key: "attendance" },
   { to: "/admin/history", icon: History, key: "history" },
   { to: "/admin/reports", icon: History, key: "reports" },
+  { to: "/admin/advanced-reports", icon: BarChart3, key: "advancedReports" as any },
   { to: "/admin/reports/inactive-leads", icon: AlertTriangle, key: "inactiveLeadsReport" as any },
   { to: "/admin/inactive-staff", icon: UserX, key: "inactiveStaff" as any },
   { to: "/admin/chat", icon: MessageSquare, key: "chat" as any },
@@ -103,6 +105,7 @@ const managerNav: NavItem[] = [
   { to: "/manager/offers", icon: FileBadge, key: "offers" },
   { to: "/manager/attendance", icon: Clock4, key: "attendance" },
   { to: "/manager/reports", icon: History, key: "reports" },
+  { to: "/manager/advanced-reports", icon: BarChart3, key: "advancedReports" as any },
   { to: "/manager/reports/inactive-leads", icon: AlertTriangle, key: "inactiveLeadsReport" as any },
   { to: "/manager/chat", icon: MessageSquare, key: "chat" as any },
   { to: "/manager/send-email", icon: Mail, key: "sendEmail" as any },

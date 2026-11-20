@@ -155,6 +155,7 @@ export const en = {
   filterByStatus: "Filter by status",
   edit: "Edit",
   editActivity: "Edit Activity",
+  advancedReports: "Advanced Reports",
   delete: "Delete",
   create: "Create",
   confirmDelete: "Delete this record?",

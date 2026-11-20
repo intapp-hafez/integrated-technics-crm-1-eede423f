@@ -158,6 +158,7 @@ export const ar: Dict = {
   filterByStatus: "تصفية حسب الحالة",
   edit: "تعديل",
   editActivity: "تعديل النشاط",
+  advancedReports: "التقارير المتقدمة",
   delete: "حذف",
   create: "إنشاء",
   confirmDelete: "هل تريد حذف هذا السجل؟",

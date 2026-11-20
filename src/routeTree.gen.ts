@@ -37,6 +37,7 @@ import { Route as ManagerEmailInboxRouteImport } from './routes/manager.email-in
 import { Route as ManagerConsultantsRouteImport } from './routes/manager.consultants'
 import { Route as ManagerChatRouteImport } from './routes/manager.chat'
 import { Route as ManagerAttendanceRouteImport } from './routes/manager.attendance'
+import { Route as ManagerAdvancedReportsRouteImport } from './routes/manager.advanced-reports'
 import { Route as ManagerActivitiesRouteImport } from './routes/manager.activities'
 import { Route as FinanceSendEmailRouteImport } from './routes/finance.send-email'
 import { Route as FinancePipelineRouteImport } from './routes/finance.pipeline'
@@ -76,6 +77,7 @@ import { Route as AdminConsultantsRouteImport } from './routes/admin.consultants
 import { Route as AdminClientsRouteImport } from './routes/admin.clients'
 import { Route as AdminChatRouteImport } from './routes/admin.chat'
 import { Route as AdminAttendanceRouteImport } from './routes/admin.attendance'
+import { Route as AdminAdvancedReportsRouteImport } from './routes/admin.advanced-reports'
 import { Route as AdminActivitiesRouteImport } from './routes/admin.activities'
 import { Route as ManagerReportsIndexRouteImport } from './routes/manager.reports.index'
 import { Route as ManagerEmployeesIndexRouteImport } from './routes/manager.employees.index'
@@ -245,6 +247,11 @@ const ManagerChatRoute = ManagerChatRouteImport.update({
 const ManagerAttendanceRoute = ManagerAttendanceRouteImport.update({
   id: '/attendance',
   path: '/attendance',
+  getParentRoute: () => ManagerRoute,
+} as any)
+const ManagerAdvancedReportsRoute = ManagerAdvancedReportsRouteImport.update({
+  id: '/advanced-reports',
+  path: '/advanced-reports',
   getParentRoute: () => ManagerRoute,
 } as any)
 const ManagerActivitiesRoute = ManagerActivitiesRouteImport.update({
@@ -443,6 +450,11 @@ const AdminAttendanceRoute = AdminAttendanceRouteImport.update({
   path: '/attendance',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAdvancedReportsRoute = AdminAdvancedReportsRouteImport.update({
+  id: '/advanced-reports',
+  path: '/advanced-reports',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminActivitiesRoute = AdminActivitiesRouteImport.update({
   id: '/activities',
   path: '/activities',
@@ -613,6 +625,7 @@ export interface FileRoutesByFullPath {
   '/manager': typeof ManagerRouteWithChildren
   '/presales': typeof PresalesRouteWithChildren
   '/admin/activities': typeof AdminActivitiesRouteWithChildren
+  '/admin/advanced-reports': typeof AdminAdvancedReportsRoute
   '/admin/attendance': typeof AdminAttendanceRoute
   '/admin/chat': typeof AdminChatRoute
   '/admin/clients': typeof AdminClientsRoute
@@ -652,6 +665,7 @@ export interface FileRoutesByFullPath {
   '/finance/pipeline': typeof FinancePipelineRoute
   '/finance/send-email': typeof FinanceSendEmailRoute
   '/manager/activities': typeof ManagerActivitiesRoute
+  '/manager/advanced-reports': typeof ManagerAdvancedReportsRoute
   '/manager/attendance': typeof ManagerAttendanceRoute
   '/manager/chat': typeof ManagerChatRoute
   '/manager/consultants': typeof ManagerConsultantsRoute
@@ -706,6 +720,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin/activities': typeof AdminActivitiesRouteWithChildren
+  '/admin/advanced-reports': typeof AdminAdvancedReportsRoute
   '/admin/attendance': typeof AdminAttendanceRoute
   '/admin/chat': typeof AdminChatRoute
   '/admin/clients': typeof AdminClientsRoute
@@ -744,6 +759,7 @@ export interface FileRoutesByTo {
   '/finance/pipeline': typeof FinancePipelineRoute
   '/finance/send-email': typeof FinanceSendEmailRoute
   '/manager/activities': typeof ManagerActivitiesRoute
+  '/manager/advanced-reports': typeof ManagerAdvancedReportsRoute
   '/manager/attendance': typeof ManagerAttendanceRoute
   '/manager/chat': typeof ManagerChatRoute
   '/manager/consultants': typeof ManagerConsultantsRoute
@@ -803,6 +819,7 @@ export interface FileRoutesById {
   '/manager': typeof ManagerRouteWithChildren
   '/presales': typeof PresalesRouteWithChildren
   '/admin/activities': typeof AdminActivitiesRouteWithChildren
+  '/admin/advanced-reports': typeof AdminAdvancedReportsRoute
   '/admin/attendance': typeof AdminAttendanceRoute
   '/admin/chat': typeof AdminChatRoute
   '/admin/clients': typeof AdminClientsRoute
@@ -842,6 +859,7 @@ export interface FileRoutesById {
   '/finance/pipeline': typeof FinancePipelineRoute
   '/finance/send-email': typeof FinanceSendEmailRoute
   '/manager/activities': typeof ManagerActivitiesRoute
+  '/manager/advanced-reports': typeof ManagerAdvancedReportsRoute
   '/manager/attendance': typeof ManagerAttendanceRoute
   '/manager/chat': typeof ManagerChatRoute
   '/manager/consultants': typeof ManagerConsultantsRoute
@@ -903,6 +921,7 @@ export interface FileRouteTypes {
     | '/manager'
     | '/presales'
     | '/admin/activities'
+    | '/admin/advanced-reports'
     | '/admin/attendance'
     | '/admin/chat'
     | '/admin/clients'
@@ -942,6 +961,7 @@ export interface FileRouteTypes {
     | '/finance/pipeline'
     | '/finance/send-email'
     | '/manager/activities'
+    | '/manager/advanced-reports'
     | '/manager/attendance'
     | '/manager/chat'
     | '/manager/consultants'
@@ -996,6 +1016,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/admin/activities'
+    | '/admin/advanced-reports'
     | '/admin/attendance'
     | '/admin/chat'
     | '/admin/clients'
@@ -1034,6 +1055,7 @@ export interface FileRouteTypes {
     | '/finance/pipeline'
     | '/finance/send-email'
     | '/manager/activities'
+    | '/manager/advanced-reports'
     | '/manager/attendance'
     | '/manager/chat'
     | '/manager/consultants'
@@ -1092,6 +1114,7 @@ export interface FileRouteTypes {
     | '/manager'
     | '/presales'
     | '/admin/activities'
+    | '/admin/advanced-reports'
     | '/admin/attendance'
     | '/admin/chat'
     | '/admin/clients'
@@ -1131,6 +1154,7 @@ export interface FileRouteTypes {
     | '/finance/pipeline'
     | '/finance/send-email'
     | '/manager/activities'
+    | '/manager/advanced-reports'
     | '/manager/attendance'
     | '/manager/chat'
     | '/manager/consultants'
@@ -1388,6 +1412,13 @@ declare module '@tanstack/react-router' {
       path: '/attendance'
       fullPath: '/manager/attendance'
       preLoaderRoute: typeof ManagerAttendanceRouteImport
+      parentRoute: typeof ManagerRoute
+    }
+    '/manager/advanced-reports': {
+      id: '/manager/advanced-reports'
+      path: '/advanced-reports'
+      fullPath: '/manager/advanced-reports'
+      preLoaderRoute: typeof ManagerAdvancedReportsRouteImport
       parentRoute: typeof ManagerRoute
     }
     '/manager/activities': {
@@ -1661,6 +1692,13 @@ declare module '@tanstack/react-router' {
       path: '/attendance'
       fullPath: '/admin/attendance'
       preLoaderRoute: typeof AdminAttendanceRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/advanced-reports': {
+      id: '/admin/advanced-reports'
+      path: '/advanced-reports'
+      fullPath: '/admin/advanced-reports'
+      preLoaderRoute: typeof AdminAdvancedReportsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/activities': {
@@ -1968,6 +2006,7 @@ const AdminReportsRouteWithChildren = AdminReportsRoute._addFileChildren(
 
 interface AdminRouteChildren {
   AdminActivitiesRoute: typeof AdminActivitiesRouteWithChildren
+  AdminAdvancedReportsRoute: typeof AdminAdvancedReportsRoute
   AdminAttendanceRoute: typeof AdminAttendanceRoute
   AdminChatRoute: typeof AdminChatRoute
   AdminClientsRoute: typeof AdminClientsRoute
@@ -1995,6 +2034,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminActivitiesRoute: AdminActivitiesRouteWithChildren,
+  AdminAdvancedReportsRoute: AdminAdvancedReportsRoute,
   AdminAttendanceRoute: AdminAttendanceRoute,
   AdminChatRoute: AdminChatRoute,
   AdminClientsRoute: AdminClientsRoute,
@@ -2216,6 +2256,7 @@ const ManagerReportsRouteWithChildren = ManagerReportsRoute._addFileChildren(
 
 interface ManagerRouteChildren {
   ManagerActivitiesRoute: typeof ManagerActivitiesRoute
+  ManagerAdvancedReportsRoute: typeof ManagerAdvancedReportsRoute
   ManagerAttendanceRoute: typeof ManagerAttendanceRoute
   ManagerChatRoute: typeof ManagerChatRoute
   ManagerConsultantsRoute: typeof ManagerConsultantsRoute
@@ -2237,6 +2278,7 @@ interface ManagerRouteChildren {
 
 const ManagerRouteChildren: ManagerRouteChildren = {
   ManagerActivitiesRoute: ManagerActivitiesRoute,
+  ManagerAdvancedReportsRoute: ManagerAdvancedReportsRoute,
   ManagerAttendanceRoute: ManagerAttendanceRoute,
   ManagerChatRoute: ManagerChatRoute,
   ManagerConsultantsRoute: ManagerConsultantsRoute,
