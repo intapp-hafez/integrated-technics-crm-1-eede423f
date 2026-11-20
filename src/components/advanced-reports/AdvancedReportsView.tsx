@@ -6,6 +6,8 @@ import { fmtMoney } from "@/lib/mock-data";
 import { formatDate } from "@/lib/utils";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
+import { isLeadRelatedToEmployee } from "@/lib/employeeTargets";
+import { isRelatedToEmployee } from "@/lib/activityFilters";
 import {
   TrendingUp,
   DollarSign,
@@ -142,150 +144,92 @@ export function AdvancedReportsView({ panel }: Props) {
   }, [leads, settings, isAr]);
 
   // ─────────────────────────────────────────────────────────────
-  // 2. SALES PERFORMANCE & LEAGUE TABLE
+  // 2. SALES PERFORMANCE & LEAGUE TABLE (STRICTLY REGISTERED EMPLOYEES)
   // ─────────────────────────────────────────────────────────────
   const repPerformance = useMemo(() => {
-    // Helper to identify if someone is an admin, manager, director, or unassigned
-    const isAdminOrManager = (nameOrEmail?: string, empObj?: any) => {
-      if (!nameOrEmail && !empObj) return true;
-      const cleanName = (empObj?.name || nameOrEmail || "").trim().toLowerCase();
-      const cleanEmail = (empObj?.email || "").trim().toLowerCase();
-      const roleStr = (empObj?.role || "").trim().toLowerCase();
+    // 1. Filter employees to strictly include registered, active sales staff (exclude Admin and Manager)
+    const validEmployees = employees.filter((e) => {
+      if (!e?.name) return false;
+      if ((e as any).active === false || (e as any).status === "inactive") return false;
 
-      if (
-        !cleanName ||
-        cleanName === "unassigned" ||
-        cleanName === "-" ||
-        cleanName === "admin" ||
-        cleanName.includes("administrator") ||
-        cleanName.includes("admin") ||
-        cleanName.includes("manager") ||
-        cleanName.includes("director") ||
-        cleanName.includes("head") ||
-        cleanName.includes("ceo") ||
-        roleStr.includes("admin") ||
-        roleStr.includes("manager") ||
-        roleStr.includes("director") ||
-        roleStr.includes("head") ||
-        roleStr.includes("ceo")
-      ) {
-        return true;
-      }
-
-      // Check users table
-      const matchedUser = users?.find(
-        (u) =>
-          (cleanEmail && u.email?.trim().toLowerCase() === cleanEmail) ||
-          (cleanName && u.name?.trim().toLowerCase() === cleanName) ||
-          (empObj?.id && u.id === empObj.id),
+      // Check linked user role in users store
+      const u = users?.find(
+        (user) =>
+          user.profileId === e.id ||
+          user.id === (e as any).userId ||
+          (user.email && e.email && user.email.toLowerCase() === e.email.toLowerCase()) ||
+          (user.name && user.name.toLowerCase() === e.name.toLowerCase()),
       );
-      if (matchedUser && (matchedUser.role === "admin" || matchedUser.role === "manager")) {
-        return true;
-      }
-
-      // Check employees table if not provided as empObj
-      if (!empObj) {
-        const matchedEmp = employees.find(
-          (e) =>
-            (cleanName && e.name?.trim().toLowerCase() === cleanName) ||
-            (cleanEmail && e.email?.trim().toLowerCase() === cleanEmail),
-        );
-        if (matchedEmp) {
-          const eRole = (matchedEmp.role || "").toLowerCase();
-          if (
-            eRole.includes("admin") ||
-            eRole.includes("manager") ||
-            eRole.includes("director") ||
-            eRole.includes("head") ||
-            eRole.includes("ceo")
-          ) {
-            return true;
-          }
+      if (u) {
+        if (u.role === "admin" || u.role === "manager" || u.active === false) {
+          return false;
         }
       }
 
-      return false;
-    };
+      // Check role titles
+      const roleLower = (e.role || "").toLowerCase();
+      if (
+        roleLower.includes("manager") ||
+        roleLower.includes("admin") ||
+        roleLower.includes("director") ||
+        roleLower.includes("head") ||
+        roleLower.includes("ceo")
+      ) {
+        return false;
+      }
 
-    const ownerMap: Record<string, {
-      name: string;
-      quota: number;
-      won: number;
-      openCount: number;
-      wonCount: number;
-      lostCount: number;
-      activitiesCount: number;
-    }> = {};
+      const nameLower = e.name.toLowerCase().trim();
+      if (
+        nameLower === "admin" ||
+        nameLower.includes("admin") ||
+        nameLower === "unassigned" ||
+        nameLower === "-"
+      ) {
+        return false;
+      }
 
-    // 1. Only initialize verified sales representatives (exclude admin and manager)
-    employees.forEach((emp: any) => {
-      if (!emp?.name) return;
-      if ((emp as any).status === "inactive") return;
-      if (isAdminOrManager(emp.name, emp)) return;
-
-      ownerMap[emp.name] = {
-        name: emp.name,
-        quota: emp.target || 500000,
-        won: 0,
-        openCount: 0,
-        wonCount: 0,
-        lostCount: 0,
-        activitiesCount: 0,
-      };
+      return true;
     });
 
-    // 2. Only attribute leads to verified sales reps (ignore admin/manager/unassigned owners)
-    leads.forEach((l) => {
-      const ow = l.owner;
-      if (!ow || isAdminOrManager(ow)) return;
-      if (!ownerMap[ow]) {
-        ownerMap[ow] = {
-          name: ow,
-          quota: 500000,
-          won: 0,
-          openCount: 0,
-          wonCount: 0,
-          lostCount: 0,
-          activitiesCount: 0,
-        };
-      }
-      if (l.status === "won") {
-        ownerMap[ow].won += Number(l.value) || 0;
-        ownerMap[ow].wonCount += 1;
-      } else if (l.status === "lost") {
-        ownerMap[ow].lostCount += 1;
-      } else {
-        ownerMap[ow].openCount += 1;
-      }
-    });
+    // 2. Compute performance metrics strictly for these valid employees (no external owners or non-employees)
+    return validEmployees
+      .map((emp) => {
+        const empIdentity = { profileId: emp.id, userId: (emp as any).userId, name: emp.name };
+        const empLeads = leads.filter((l) => isLeadRelatedToEmployee(l, empIdentity));
+        const empActivities = activities.filter((a) => isRelatedToEmployee(a, empIdentity));
 
-    // 3. Attribute activities for verified sales reps
-    activities.forEach((act) => {
-      const ow = act.owner || (act as any).createdByName;
-      if (ow && ownerMap[ow]) {
-        ownerMap[ow].activitiesCount += 1;
-      }
-    });
+        const wonLeads = empLeads.filter((l) => (l.status || "").toLowerCase().trim() === "won");
+        const lostLeads = empLeads.filter((l) => (l.status || "").toLowerCase().trim() === "lost");
+        const openCount = empLeads.length - wonLeads.length - lostLeads.length;
 
-    return Object.values(ownerMap)
-      .filter((rep) => !isAdminOrManager(rep.name))
-      .map((rep) => {
-        const attainment = Number(((rep.won / rep.quota) * 100).toFixed(1));
-        const totalClosed = rep.wonCount + rep.lostCount;
-        const repWinRate = totalClosed > 0 ? Number(((rep.wonCount / totalClosed) * 100).toFixed(1)) : 0;
+        const wonRevenue = wonLeads.reduce((s, l) => s + (Number(l.value) || 0), 0);
+        const quota = Number(emp.annualTarget) || Number(emp.target) || 500000;
+        const attainment = Number(((wonRevenue / (quota || 1)) * 100).toFixed(1));
+
+        const totalClosed = wonLeads.length + lostLeads.length;
+        const repWinRate = totalClosed > 0 ? Number(((wonLeads.length / totalClosed) * 100).toFixed(1)) : 0;
+
         let badge = "on_track";
         if (attainment >= 100) badge = "top_performer";
         else if (attainment < 60) badge = "needs_coaching";
 
         return {
-          ...rep,
+          id: emp.id,
+          name: emp.name,
+          role: emp.role || (isAr ? "مندوب مبيعات" : "Sales Representative"),
+          quota,
+          won: wonRevenue,
+          openCount: Math.max(0, openCount),
+          wonCount: wonLeads.length,
+          lostCount: lostLeads.length,
+          activitiesCount: empActivities.length,
           attainment,
           winRate: repWinRate,
           badge,
         };
       })
       .sort((a, b) => b.won - a.won);
-  }, [leads, activities, employees, users]);
+  }, [leads, activities, employees, users, isAr]);
 
   // ─────────────────────────────────────────────────────────────
   // 3. DATA QUALITY AUDIT COMPUTATIONS
