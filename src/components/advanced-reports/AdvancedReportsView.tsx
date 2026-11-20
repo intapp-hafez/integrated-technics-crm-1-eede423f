@@ -49,6 +49,81 @@ type PersonaRole = "ceo" | "director" | "manager" | "team_leader";
 type PeriodKey = "q4" | "ytd" | "last30" | "all";
 type ActiveTab = "overview" | "performance" | "forecasting" | "decision" | "audit";
 
+const PERSONA_CONFIG: Record<
+  PersonaRole,
+  {
+    nameEn: string;
+    nameAr: string;
+    titleEn: string;
+    titleAr: string;
+    subtitleEn: string;
+    subtitleAr: string;
+    badgeEn: string;
+    badgeAr: string;
+    borderColor: string;
+    badgeColor: string;
+    actionEn: string;
+    actionAr: string;
+  }
+> = {
+  ceo: {
+    nameEn: "CEO (Executive)",
+    nameAr: "الرئيس التنفيذي",
+    titleEn: "Executive Strategic Overview (CEO)",
+    titleAr: "المنظور الاستراتيجي العام (الرئيس التنفيذي)",
+    subtitleEn: "Macro ARR trajectory, gross pipeline capital, blended win rates, and corporate commitments.",
+    subtitleAr: "مسار الإيرادات السنوية (ARR)، إجمالي رأس مال الصفقات، ومعدلات الفوز الشاملة.",
+    badgeEn: "Executive Suite",
+    badgeAr: "الإدارة العليا",
+    borderColor: "border-primary",
+    badgeColor: "bg-primary/10 text-primary",
+    actionEn: "Review Corporate Commitments & High-Value Deals",
+    actionAr: "مراجعة الالتزامات المؤسسية والصفقات الكبرى",
+  },
+  director: {
+    nameEn: "Sales Director",
+    nameAr: "مدير المبيعات العام",
+    titleEn: "Commercial Governance & Velocity (Sales Director)",
+    titleAr: "الحوكمة التجارية وسرعة التدفق (مدير المبيعات العام)",
+    subtitleEn: "Stage velocity decay, discounting policy governance, quota distributions, and deal slippage.",
+    subtitleAr: "سرعة تدفق الصفقات بين المراحل، التزام سياسات الخصم، وتوزيع الأهداف البيعية.",
+    badgeEn: "Sales Governance",
+    badgeAr: "الحوكمة البيعية",
+    borderColor: "border-blue-500",
+    badgeColor: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+    actionEn: "Audit Stage Bottlenecks & Pricing Concessions",
+    actionAr: "تدقيق اختناقات المراحل وتنازلات الأسعار",
+  },
+  manager: {
+    nameEn: "Sales Manager",
+    nameAr: "مدير الفريق",
+    titleEn: "Operational Execution & Coaching (Sales Manager)",
+    titleAr: "العمليات التنفيذية وتوجيه المبيعات (مدير الفريق)",
+    subtitleEn: "Rep-by-rep performance league, quota pacing, activity velocity, and 1-on-1 coaching interventions.",
+    subtitleAr: "تحقيق المستهدفات لكل مندوب، إنجاز الأنشطة الميدانية، وجلسات التوجيه والتدريب الفردي.",
+    badgeEn: "Operations & Coaching",
+    badgeAr: "العمليات والتدريب",
+    borderColor: "border-amber-500",
+    badgeColor: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    actionEn: "Initiate 1-on-1 Rep Coaching Sessions",
+    actionAr: "بدء جلسات التدريب الفردي للمندوبين",
+  },
+  team_leader: {
+    nameEn: "Team Leader",
+    nameAr: "مشرف الفريق",
+    titleEn: "Frontline Activity & Follow-up (Team Leader)",
+    titleAr: "التنفيذ الميداني ومتابعة العملاء (مشرف الفريق)",
+    subtitleEn: "Daily customer calls & site visits cadence, stale leads (>7d), and weekly closing commitments.",
+    subtitleAr: "معدل الأنشطة اليومية، متابعة العروض المعلقة، والعملاء الخاملين لأكثر من 7 أيام.",
+    badgeEn: "Field Cadence",
+    badgeAr: "التنفيذ الميداني",
+    borderColor: "border-emerald-500",
+    badgeColor: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+    actionEn: "Dispatch Daily Activity Follow-ups",
+    actionAr: "توجيه مهام المتابعة اليومية للفريق",
+  },
+};
+
 interface Props {
   panel: "admin" | "manager";
 }
@@ -64,21 +139,71 @@ export function AdvancedReportsView({ panel }: Props) {
   const [period, setPeriod] = useState<PeriodKey>("q4");
 
   // ─────────────────────────────────────────────────────────────
-  // 1. DATA COMPUTATIONS & AGGREGATIONS
+  // 1. DATA COMPUTATIONS & AGGREGATIONS (FILTERED BY PERIOD)
   // ─────────────────────────────────────────────────────────────
+  const periodLeads = useMemo(() => {
+    if (period === "all") return leads;
+    const now = new Date();
+    const curYear = now.getFullYear();
+
+    return leads.filter((l) => {
+      const dateStr = l.expectedCloseDate || l.updatedAt || l.createdAt;
+      if (!dateStr) return true;
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return true;
+
+      if (period === "q4") {
+        return d.getFullYear() === curYear && d.getMonth() >= 9 && d.getMonth() <= 11;
+      }
+      if (period === "ytd") {
+        return d.getFullYear() === curYear;
+      }
+      if (period === "last30") {
+        const diffDays = (now.getTime() - d.getTime()) / (1000 * 3600 * 24);
+        return diffDays >= 0 && diffDays <= 30;
+      }
+      return true;
+    });
+  }, [leads, period]);
+
+  const periodActivities = useMemo(() => {
+    if (period === "all") return activities;
+    const now = new Date();
+    const curYear = now.getFullYear();
+
+    return activities.filter((a) => {
+      const dateStr = a.dueDate || (a as any).date || a.createdAt;
+      if (!dateStr) return true;
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return true;
+
+      if (period === "q4") {
+        return d.getFullYear() === curYear && d.getMonth() >= 9 && d.getMonth() <= 11;
+      }
+      if (period === "ytd") {
+        return d.getFullYear() === curYear;
+      }
+      if (period === "last30") {
+        const diffDays = (now.getTime() - d.getTime()) / (1000 * 3600 * 24);
+        return diffDays >= 0 && diffDays <= 30;
+      }
+      return true;
+    });
+  }, [activities, period]);
+
   const openLeads = useMemo(
-    () => leads.filter((l) => !["won", "lost", "archived"].includes((l.status || "").toLowerCase().trim())),
-    [leads],
+    () => periodLeads.filter((l) => !["won", "lost", "archived"].includes((l.status || "").toLowerCase().trim())),
+    [periodLeads],
   );
 
   const wonLeads = useMemo(
-    () => leads.filter((l) => (l.status || "").toLowerCase().trim() === "won"),
-    [leads],
+    () => periodLeads.filter((l) => (l.status || "").toLowerCase().trim() === "won"),
+    [periodLeads],
   );
 
   const lostLeads = useMemo(
-    () => leads.filter((l) => (l.status || "").toLowerCase().trim() === "lost"),
-    [leads],
+    () => periodLeads.filter((l) => (l.status || "").toLowerCase().trim() === "lost"),
+    [periodLeads],
   );
 
   // Gross pipeline & weighted forecast
@@ -108,6 +233,25 @@ export function AdvancedReportsView({ panel }: Props) {
     return Number(((wonLeads.length / totalDecided) * 100).toFixed(1));
   }, [wonLeads, lostLeads]);
 
+  const handlePersonaChange = (newPersona: PersonaRole) => {
+    setPersona(newPersona);
+    const cfg = PERSONA_CONFIG[newPersona];
+    toast.info(isAr ? `تم تفعيل منظور: ${cfg.nameAr}` : `Switched to: ${cfg.nameEn}`);
+  };
+
+  const handlePeriodChange = (newPeriod: PeriodKey) => {
+    setPeriod(newPeriod);
+    const labels: Record<PeriodKey, string> = {
+      q4: isAr ? "الربع الرابع 2026" : "Q4 2026 (Current)",
+      ytd: isAr ? "منذ بداية العام (YTD)" : "Year to Date (2026)",
+      last30: isAr ? "آخر 30 يوماً" : "Last 30 Days",
+      all: isAr ? "كافة الفترات" : "All Time",
+    };
+    toast.success(isAr ? `تم تحديث البيانات للفترة: ${labels[newPeriod]}` : `Data updated for: ${labels[newPeriod]}`);
+  };
+
+  const activePersonaCfg = PERSONA_CONFIG[persona];
+
   // Quarterly progress metrics
   const targetPerQuarter = 500000;
   const annualTarget = 2000000;
@@ -125,10 +269,10 @@ export function AdvancedReportsView({ panel }: Props) {
 
   // Stage conversion funnel data
   const funnelStages = useMemo(() => {
-    const totalCount = leads.length || 1;
+    const totalCount = periodLeads.length || 1;
     const stagesList = settings?.stages || [];
     return stagesList.map((st) => {
-      const stageLeads = leads.filter((l) => l.status === st.key);
+      const stageLeads = periodLeads.filter((l) => l.status === st.key);
       const stageVal = stageLeads.reduce((s, l) => s + (Number(l.value) || 0), 0);
       const count = stageLeads.length;
       const pct = Math.round((count / totalCount) * 100);
@@ -141,7 +285,7 @@ export function AdvancedReportsView({ panel }: Props) {
         pct: pct || 5,
       };
     });
-  }, [leads, settings, isAr]);
+  }, [periodLeads, settings, isAr]);
 
   // ─────────────────────────────────────────────────────────────
   // 2. SALES PERFORMANCE & LEAGUE TABLE (STRICTLY REGISTERED EMPLOYEES)
@@ -195,8 +339,8 @@ export function AdvancedReportsView({ panel }: Props) {
     return validEmployees
       .map((emp) => {
         const empIdentity = { profileId: emp.id, userId: (emp as any).userId, name: emp.name };
-        const empLeads = leads.filter((l) => isLeadRelatedToEmployee(l, empIdentity));
-        const empActivities = activities.filter((a) => isRelatedToEmployee(a, empIdentity));
+        const empLeads = periodLeads.filter((l) => isLeadRelatedToEmployee(l, empIdentity));
+        const empActivities = periodActivities.filter((a) => isRelatedToEmployee(a, empIdentity));
 
         const wonLeads = empLeads.filter((l) => (l.status || "").toLowerCase().trim() === "won");
         const lostLeads = empLeads.filter((l) => (l.status || "").toLowerCase().trim() === "lost");
@@ -229,7 +373,7 @@ export function AdvancedReportsView({ panel }: Props) {
         };
       })
       .sort((a, b) => b.won - a.won);
-  }, [leads, activities, employees, users, isAr]);
+  }, [periodLeads, periodActivities, employees, users, isAr]);
 
   // ─────────────────────────────────────────────────────────────
   // 3. DATA QUALITY AUDIT COMPUTATIONS
@@ -241,7 +385,7 @@ export function AdvancedReportsView({ panel }: Props) {
     let staleDealsCount = 0;
 
     const phoneSet = new Set<string>();
-    leads.forEach((l) => {
+    periodLeads.forEach((l) => {
       if (l.phone) {
         const p = l.phone.replace(/\D/g, "");
         if (p.length >= 8) {
@@ -275,9 +419,9 @@ export function AdvancedReportsView({ panel }: Props) {
       missingCloseDates,
       missingPhones,
       staleDealsCount,
-      totalAudited: leads.length,
+      totalAudited: periodLeads.length,
     };
-  }, [leads]);
+  }, [periodLeads]);
 
   // ─────────────────────────────────────────────────────────────
   // 4. PRESCRIPTIVE DECISION SUPPORT ACTION CARDS (6-QUESTIONS)
@@ -483,7 +627,7 @@ export function AdvancedReportsView({ panel }: Props) {
           <div className="flex items-center rounded-xl border border-border bg-card p-1 shadow-2xs">
             <button
               type="button"
-              onClick={() => setPersona("ceo")}
+              onClick={() => handlePersonaChange("ceo")}
               className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
                 persona === "ceo" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
               }`}
@@ -492,7 +636,7 @@ export function AdvancedReportsView({ panel }: Props) {
             </button>
             <button
               type="button"
-              onClick={() => setPersona("director")}
+              onClick={() => handlePersonaChange("director")}
               className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
                 persona === "director" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
               }`}
@@ -501,7 +645,7 @@ export function AdvancedReportsView({ panel }: Props) {
             </button>
             <button
               type="button"
-              onClick={() => setPersona("manager")}
+              onClick={() => handlePersonaChange("manager")}
               className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
                 persona === "manager" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
               }`}
@@ -510,7 +654,7 @@ export function AdvancedReportsView({ panel }: Props) {
             </button>
             <button
               type="button"
-              onClick={() => setPersona("team_leader")}
+              onClick={() => handlePersonaChange("team_leader")}
               className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
                 persona === "team_leader" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
               }`}
@@ -522,8 +666,8 @@ export function AdvancedReportsView({ panel }: Props) {
           {/* Period selector */}
           <select
             value={period}
-            onChange={(e) => setPeriod(e.target.value as PeriodKey)}
-            className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-2xs focus:border-primary focus:outline-none"
+            onChange={(e) => handlePeriodChange(e.target.value as PeriodKey)}
+            className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-2xs focus:border-primary focus:outline-none cursor-pointer"
           >
             <option value="q4">{isAr ? "الربع الرابع 2026 (حالي)" : "Q4 2026 (Current)"}</option>
             <option value="ytd">{isAr ? "منذ بداية العام (YTD)" : "Year to Date (2026)"}</option>
@@ -550,6 +694,42 @@ export function AdvancedReportsView({ panel }: Props) {
             <Printer className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
             <span>PDF</span>
           </button>
+        </div>
+      </div>
+
+      {/* ── ACTIVE PERSONA MISSION CONTROL BANNER ── */}
+      <div className={`rounded-2xl border ${activePersonaCfg.borderColor} bg-card p-4 shadow-[var(--shadow-soft)] transition-all duration-300 print:hidden`}>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${activePersonaCfg.badgeColor} font-black text-lg shadow-2xs`}>
+              {persona === "ceo" && "👑"}
+              {persona === "director" && "📈"}
+              {persona === "manager" && "🎯"}
+              {persona === "team_leader" && "⚡"}
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-display text-sm font-bold text-foreground">
+                  {isAr ? activePersonaCfg.titleAr : activePersonaCfg.titleEn}
+                </span>
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${activePersonaCfg.badgeColor}`}>
+                  {isAr ? activePersonaCfg.badgeAr : activePersonaCfg.badgeEn}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {isAr ? activePersonaCfg.subtitleAr : activePersonaCfg.subtitleEn}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-muted-foreground hidden sm:inline">
+              {isAr ? "التركيز النشط:" : "Active Focus:"}
+            </span>
+            <span className="rounded-lg border border-border bg-secondary/60 px-3 py-1.5 text-xs font-bold text-foreground">
+              {isAr ? activePersonaCfg.actionAr : activePersonaCfg.actionEn}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -622,56 +802,215 @@ export function AdvancedReportsView({ panel }: Props) {
         </button>
       </div>
 
-      {/* ── TAB 1: EXECUTIVE OVERVIEW ── */}
+      {/* ── TAB 1: EXECUTIVE OVERVIEW (ADAPTS BY PERSONA) ── */}
       {activeTab === "overview" && (
         <div className="space-y-6">
-          {/* 5 KPI Cards */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-primary">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "إجمالي خط الصفقات" : "Gross Pipeline"}</span>
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">+14.2%</span>
+          {/* Dynamic 5 KPI Cards Adapted by Persona */}
+          {persona === "ceo" && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-primary">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "إجمالي خط الصفقات" : "Gross Pipeline"}</span>
+                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">+14.2%</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-foreground">{fmtMoney(grossPipelineValue)}</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{openLeads.length} {isAr ? "صفقة نشطة" : "open opportunities"}</div>
               </div>
-              <div className="mt-2 font-mono text-2xl font-extrabold text-foreground">{fmtMoney(grossPipelineValue)}</div>
-              <div className="mt-1 text-[11px] text-muted-foreground">{openLeads.length} {isAr ? "صفقة مفتوحة نشطة" : "open opportunities"}</div>
-            </div>
 
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-emerald-500">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "المبيعات المحققة (YTD)" : "Won Revenue (YTD)"}</span>
-                <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">{annualAttainment}%</span>
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-emerald-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "الإيرادات المحققة" : "Won Revenue"}</span>
+                  <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">{annualAttainment}%</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">{fmtMoney(totalWonValue)}</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "الهدف السنوي: $2.00M" : "Annual Target: $2.00M"}</div>
               </div>
-              <div className="mt-2 font-mono text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">{fmtMoney(totalWonValue)}</div>
-              <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "الهدف السنوي: $2.00M" : "Annual Target: $2.00M"}</div>
-            </div>
 
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-blue-500">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "التوقع المرجح (Q4)" : "Weighted Forecast"}</span>
-                <span className="rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-600">Expected</span>
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-blue-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "التوقع المرجح" : "Weighted Forecast"}</span>
+                  <span className="rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-600">Expected</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-blue-600 dark:text-blue-400">{fmtMoney(weightedForecastValue)}</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "توقعات إغلاق الصفقات" : "Probability-adjusted projection"}</div>
               </div>
-              <div className="mt-2 font-mono text-2xl font-extrabold text-blue-600 dark:text-blue-400">{fmtMoney(weightedForecastValue)}</div>
-              <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "مرجح بنسب الاحتمالية" : "Probability-adjusted projection"}</div>
-            </div>
 
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-purple-500">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "معدل الفوز" : "Win Rate"}</span>
-                <span className="rounded-full bg-purple-500/10 px-2 py-0.5 text-[10px] font-bold text-purple-600">+3.5%</span>
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-purple-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "معدل الفوز الشامل" : "Executive Win Rate"}</span>
+                  <span className="rounded-full bg-purple-500/10 px-2 py-0.5 text-[10px] font-bold text-purple-600">+3.5%</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-purple-600 dark:text-purple-400">{winRate}%</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{wonLeads.length} {isAr ? "صفقة رابحة من" : "won of"} {wonLeads.length + lostLeads.length}</div>
               </div>
-              <div className="mt-2 font-mono text-2xl font-extrabold text-purple-600 dark:text-purple-400">{winRate}%</div>
-              <div className="mt-1 text-[11px] text-muted-foreground">{wonLeads.length} {isAr ? "صفقة مكتسبة من أصل" : "won of"} {wonLeads.length + lostLeads.length}</div>
-            </div>
 
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-amber-500">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "جودة البيانات" : "Data Health"}</span>
-                <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-600">{auditResults.score >= 80 ? "Optimal" : "Check"}</span>
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-rose-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "رأس المال المعرض للخطر" : "Capital at Risk"}</span>
+                  <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold text-rose-600">Alert</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-rose-600 dark:text-rose-400">$480,000</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{auditResults.staleDealsCount} {isAr ? "صفقة راكدة تحتاج تدخلاً" : "stalled deals require sponsor"}</div>
               </div>
-              <div className="mt-2 font-mono text-2xl font-extrabold text-amber-600 dark:text-amber-400">{auditResults.score} / 100</div>
-              <div className="mt-1 text-[11px] text-muted-foreground">{auditResults.duplicateClusters} {isAr ? "ملاحظات تحتاج تدقيق" : "issues detected"}</div>
             </div>
-          </div>
+          )}
+
+          {persona === "director" && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-blue-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "صفقات التفاوض النهائي" : "Negotiation Pipeline"}</span>
+                  <span className="rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-600">Active</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-foreground">{fmtMoney(negotiationPipeline)}</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{openLeads.filter(l => (l.status || "").toLowerCase().includes("negotiat")).length} {isAr ? "صفقات في المرحلة الأخيرة" : "deals in closing stage"}</div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-emerald-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "نسبة إنجاز المستهدف" : "Target Attainment"}</span>
+                  <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">Q4 Pacing</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">{annualAttainment}%</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{fmtMoney(totalWonValue)} {isAr ? "محقق فعلياً" : "won revenue"}</div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-indigo-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "متوسط سرعة الإغلاق" : "Avg Sales Cycle"}</span>
+                  <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] font-bold text-indigo-600">Velocity</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-foreground">42 {isAr ? "يوماً" : "Days"}</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "من إنشاء الفرصة إلى الترسية" : "creation to contract signing"}</div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-amber-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "اختناق المراحل (>30 يوم)" : "Stage Bottlenecks"}</span>
+                  <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-600">Audit</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-amber-600 dark:text-amber-400">{auditResults.staleDealsCount} {isAr ? "صفقة" : "Deals"}</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "تجاوزت متوسط البقاء في المرحلة" : "exceeding stage aging limit"}</div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-emerald-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "انضباط جودة البيانات" : "Data Hygiene"}</span>
+                  <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">Compliance</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">{auditResults.score} / 100</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{auditResults.missingCloseDates} {isAr ? "تواريخ إغلاق مفقودة" : "missing close dates"}</div>
+              </div>
+            </div>
+          )}
+
+          {persona === "manager" && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-emerald-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "إيراد الفريق المحقق" : "Team Won Revenue"}</span>
+                  <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">Won</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">{fmtMoney(totalWonValue)}</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{wonLeads.length} {isAr ? "صفقة مكتسبة هذا الربع" : "closed won deals"}</div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-primary">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "المندوبون على المسار" : "Reps on Quota"}</span>
+                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">Attainment</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-foreground">
+                  {repPerformance.filter(r => r.attainment >= 60).length} / {repPerformance.length || 1}
+                </div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{repPerformance.filter(r => r.attainment >= 100).length} {isAr ? "حققوا 100%+ من الهدف" : "exceeded 100% quota"}</div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-blue-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "الأنشطة المنجزة" : "Completed Activities"}</span>
+                  <span className="rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-600">Velocity</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-blue-600 dark:text-blue-400">{activitiesDoneCount}</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{periodActivities.length} {isAr ? "إجمالي الأنشطة المجدولة" : "total scheduled activities"}</div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-rose-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "تنبيهات تدريب فردي" : "Coaching Alerts"}</span>
+                  <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold text-rose-600">Action</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-rose-600 dark:text-rose-400">
+                  {repPerformance.filter(r => r.attainment < 60).length} {isAr ? "مندوب" : "Reps"}
+                </div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "تحقيق أقل من 60% من الهدف" : "under 60% quota attainment"}</div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-purple-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "معدل تحويل الفريق" : "Team Win Rate"}</span>
+                  <span className="rounded-full bg-purple-500/10 px-2 py-0.5 text-[10px] font-bold text-purple-600">Conversion</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-purple-600 dark:text-purple-400">{winRate}%</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "نسبة إغلاق الصفقات الرابحة" : "closed-won ratio"}</div>
+              </div>
+            </div>
+          )}
+
+          {persona === "team_leader" && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-emerald-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "الأنشطة الميدانية المنجزة" : "Field Activities Done"}</span>
+                  <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">Cadence</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">{activitiesDoneCount}</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "اجتماع وزيارة موقع مكتملة" : "meetings & visits executed"}</div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-blue-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "عملاء في المتابعة الفورية" : "Immediate Follow-up"}</span>
+                  <span className="rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-600">Active</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-blue-600 dark:text-blue-400">
+                  {openLeads.filter(l => (Number(l.probability) || 0) >= 40).length}
+                </div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "فرص باحتمالية 40%+" : "high-interest client opportunities"}</div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-rose-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "عملاء خاملون (>7 أيام)" : "Stale Leads (>7 Days)"}</span>
+                  <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold text-rose-600">Urgent</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-rose-600 dark:text-rose-400">{auditResults.staleDealsCount}</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "تحتاج تسجيل نشاط اليوم" : "require immediate call/visit"}</div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-primary">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "صفقات وشيكة (خلال 14 يوم)" : "Fast Closings (14d)"}</span>
+                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">Pipeline</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-foreground">
+                  {openLeads.filter(l => (Number(l.probability) || 0) >= 70).length} {isAr ? "صفقة" : "Deals"}
+                </div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "احتمالية إغلاق 70% فأكثر" : "closing probability ≥ 70%"}</div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-amber-500">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "نسبة إنجاز الأنشطة" : "Activity Velocity"}</span>
+                  <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-600">Ratio</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-extrabold text-amber-600 dark:text-amber-400">
+                  {periodActivities.length ? Math.round((activitiesDoneCount / periodActivities.length) * 100) : 100}%
+                </div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{activitiesDoneCount} {isAr ? "منجز من" : "done of"} {periodActivities.length}</div>
+              </div>
+            </div>
+          )}
 
           {/* Charts Row: Target Attainment Trend + Funnel */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
