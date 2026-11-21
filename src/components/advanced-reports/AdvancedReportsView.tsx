@@ -3,7 +3,7 @@ import { useStoreState } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { fmtMoney } from "@/lib/mock-data";
-import { formatDate } from "@/lib/utils";
+import { formatDate, getLeadLastActivity } from "@/lib/utils";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { isLeadRelatedToEmployee } from "@/lib/employeeTargets";
@@ -72,7 +72,7 @@ interface Props {
 export function AdvancedReportsView({ panel }: Props) {
   const { dir, lang } = useI18n();
   const isAr = dir === "rtl" || lang === "ar";
-  const { leads, activities, projects, employees, settings, users } = useStoreState();
+  const { leads, activities, projects, employees, settings, users, history = [] } = useStoreState();
   const { profile, user: authUser } = useAuth();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
@@ -208,6 +208,54 @@ export function AdvancedReportsView({ panel }: Props) {
     () => periodLeads.filter((l) => (l.status || "").toLowerCase().trim() === "lost"),
     [periodLeads],
   );
+
+  // 100% Real Live Stagnant & Aging Pipeline Leads Diagnostic
+  const stagnantLeads = useMemo(() => {
+    return openLeads
+      .map((l) => {
+        const { inactiveDays } = getLeadLastActivity(l, activities, (history as any) || []);
+        const days = Math.max(1, inactiveDays);
+        const stageObj = settings?.stages?.find((s) => s.key === l.status);
+        const stageLabel = isAr ? (stageObj?.labelAr || stageObj?.label || l.status) : (stageObj?.label || l.status);
+        const stageColor = stageObj?.color || "#f59e0b";
+        const val = Number(l.value) || 0;
+        const prob = Number(l.probability) || 50;
+
+        let prescribedAction = isAr ? "تنشيط التواصل الميداني" : "Re-engage Customer Contact";
+        let actionBadgeColor = "bg-blue-500/10 text-blue-600 dark:text-blue-400";
+
+        const stLower = (l.status || "").toLowerCase();
+        if (days >= 30 && stLower.includes("negotiat")) {
+          prescribedAction = isAr ? "خطاب ضمان تنفيذي وجلسة إغلاق" : "Executive Warranty & Close Session";
+          actionBadgeColor = "bg-rose-500/10 text-rose-600 dark:text-rose-400";
+        } else if (val >= 500000) {
+          prescribedAction = isAr ? "رعاية تنفيذية من الإدارة العليا" : "C-Level Executive Sponsorship";
+          actionBadgeColor = "bg-rose-500/10 text-rose-600 dark:text-rose-400";
+        } else if (stLower.includes("proposal")) {
+          prescribedAction = isAr ? "مراجعة النطاق وتأكيد العرض المالي" : "Commercial Addendum & Scope Review";
+          actionBadgeColor = "bg-amber-500/10 text-amber-600 dark:text-amber-400";
+        } else if (stLower.includes("qualif")) {
+          prescribedAction = isAr ? "جدولة معاينة موقع فنية" : "Schedule Technical Site Survey";
+          actionBadgeColor = "bg-blue-500/10 text-blue-600 dark:text-blue-400";
+        }
+
+        return {
+          id: l.id,
+          company: l.company || l.contact || `Lead #${l.id}`,
+          subtitle: `${l.industry || (isAr ? "أعمال تجارية" : "Commercial")} · ${l.city || "Cairo"}`,
+          owner: l.owner,
+          stage: l.status,
+          stageLabel,
+          stageColor,
+          value: val,
+          agingDays: days,
+          probability: prob,
+          prescribedAction,
+          actionBadgeColor,
+        };
+      })
+      .sort((a, b) => b.agingDays - a.agingDays);
+  }, [openLeads, activities, history, settings, isAr]);
 
   // Core Value Aggregations
   const grossPipelineValue = useMemo(
@@ -503,8 +551,6 @@ export function AdvancedReportsView({ panel }: Props) {
     let duplicateClusters = 0;
     let missingCloseDates = 0;
     let missingPhones = 0;
-    let staleDealsCount = 0;
-    let staleDealsValue = 0;
 
     const phoneSet = new Set<string>();
     periodLeads.forEach((l) => {
@@ -521,15 +567,11 @@ export function AdvancedReportsView({ panel }: Props) {
       if (!l.expectedCloseDate && !["won", "lost", "archived"].includes(l.status)) {
         missingCloseDates++;
       }
-
-      if (l.updatedAt && !["won", "lost", "archived"].includes(l.status)) {
-        const diffDays = (Date.now() - new Date(l.updatedAt).getTime()) / (1000 * 3600 * 24);
-        if (diffDays > 30) {
-          staleDealsCount++;
-          staleDealsValue += Number(l.value) || 0;
-        }
-      }
     });
+
+    const staleDeals = stagnantLeads.filter((d) => d.agingDays >= 14);
+    const staleDealsCount = staleDeals.length;
+    const staleDealsValue = staleDeals.reduce((sum, d) => sum + d.value, 0);
 
     let score = 100;
     score -= duplicateClusters * 3;
@@ -546,90 +588,146 @@ export function AdvancedReportsView({ panel }: Props) {
       staleDealsValue,
       totalAudited: periodLeads.length,
     };
-  }, [periodLeads]);
+  }, [periodLeads, stagnantLeads]);
 
   // ─────────────────────────────────────────────────────────────
   // 4. PRESCRIPTIVE DECISION CARDS (6-QUESTION FRAMEWORK)
+  // 100% Dynamic from live store leads
   // ─────────────────────────────────────────────────────────────
   const decisionItems = useMemo(() => {
-    return [
-      {
+    const stalledDeal =
+      stagnantLeads.find((l) => (l.stage || "").toLowerCase().includes("negotiat")) ||
+      stagnantLeads[0];
+
+    const proposalDeal =
+      stagnantLeads.find(
+        (l) =>
+          l.id !== stalledDeal?.id &&
+          ((l.stage || "").toLowerCase().includes("proposal") ||
+            (l.stage || "").toLowerCase().includes("quote") ||
+            (l.stage || "").toLowerCase().includes("pricing")),
+      ) ||
+      stagnantLeads.find((l) => l.id !== stalledDeal?.id) ||
+      stalledDeal;
+
+    const fastCloseDeal =
+      [...openLeads]
+        .filter((l) => l.id !== stalledDeal?.id && l.id !== proposalDeal?.id)
+        .sort((a, b) => {
+          const scoreB = (Number(b.probability) || 0) * (Number(b.value) || 0);
+          const scoreA = (Number(a.probability) || 0) * (Number(a.value) || 0);
+          return scoreB - scoreA;
+        })[0] ||
+      [...openLeads].sort((a, b) => (Number(b.value) || 0) - (Number(a.value) || 0))[0];
+
+    const items: Array<{
+      id: string;
+      priority: string;
+      badge: string;
+      title: string;
+      dealValue: number;
+      owner: string;
+      roleOwner: string;
+      q1: string;
+      q2: string;
+      q3: string;
+      q4: string;
+      q5: string;
+      q6: string;
+    }> = [];
+
+    if (stalledDeal) {
+      items.push({
         id: "DEC-101",
         priority: "P1",
         badge: isAr ? "حرج للغاية (P1)" : "Critical Risk (P1)",
         title: isAr
-          ? "ركود صفقة رئيسية في مرحلة التفاوض: المقر الرئيسي لشركة أوربن لينز"
-          : "Deal Stagnation in Final Negotiation: Urbnlanes Headquarters",
-        dealValue: 480000,
-        owner: getActiveOwnerDisplay(isAr ? "كريم عادل" : "Karim Adel"),
-        roleOwner: isAr ? "مندوب مبيعات أول" : "Senior Sales Representative",
+          ? `ركود صفقة رئيسية في مرحلة ${stalledDeal.stageLabel}: ${stalledDeal.company}`
+          : `Deal Stagnation in ${stalledDeal.stageLabel}: ${stalledDeal.company}`,
+        dealValue: stalledDeal.value,
+        owner: getActiveOwnerDisplay(stalledDeal.owner),
+        roleOwner: isAr ? "مسؤول الحساب" : "Account Owner",
         q1: isAr
-          ? "الصفقة معلقة في مرحلة التفاوض منذ أكثر من 45 يوماً دون رد نهائي من العميل."
-          : "Opportunity has been stalled in Negotiation for >45 days with zero customer confirmations.",
+          ? `الصفقة معلقة في مرحلة ${stalledDeal.stageLabel} منذ أكثر من ${stalledDeal.agingDays} يوماً دون نشاط متابعة مؤخر.`
+          : `Opportunity has been stalled in ${stalledDeal.stageLabel} for >${stalledDeal.agingDays} days without recent activity.`,
         q2: isAr
-          ? "طلب قسم المشتريات تمديد فترة الضمان 5 سنوات إضافية تفوق صلاحيات مندوب المبيعات."
-          : "Client procurement requested an extended 5-year warranty package exceeding standard sales rep limits.",
+          ? "تأخر العميل في الرد أو وجود استفسارات فنية وتجارية معلقة تتطلب تدخلاً مباشراً من القيادة."
+          : "Customer response delay or outstanding technical/commercial items requiring direct leadership alignment.",
         q3: isAr
-          ? "خطر فقدان إيراد قدره $480,000 لصالح المنافس المباشر بنهاية ميزانية الربع الرابع."
-          : "High risk of losing $480,000 deal to direct competitor before Q4 budget closes.",
+          ? `خطر تعثر إيراد محتمل قدره ${fmtMoney(stalledDeal.value)} بنهاية ميزانية الفترة الحالية.`
+          : `Risk of losing ${fmtMoney(stalledDeal.value)} pipeline revenue before the current cycle closes.`,
         q4: isAr
-          ? "عقد اجتماع تنفيذي برعاية الإدارة العليا وتقديم خطاب الضمان المعتمد لإغلاق التعاقد خلال 7 أيام."
-          : "Schedule executive sponsor briefing with CEO and provide authorized warranty letter for fast-close in 7 days.",
-        q5: getActiveOwnerDisplay(isAr ? "كريم عادل وإدارة المبيعات" : "Karim Adel & Sales Director"),
-        q6: isAr ? "توقيع العقد واستلام الدفعة المقدمة بنهاية الأسبوع القادم" : "Signed agreement and advance payment received by next week",
-      },
-      {
+          ? `${stalledDeal.prescribedAction}، وعقد جلسة إغلاق تنفيذية مع صانع القرار خلال 7 أيام.`
+          : `${stalledDeal.prescribedAction}, and schedule executive alignment session with decision maker within 7 days.`,
+        q5: `${getActiveOwnerDisplay(stalledDeal.owner)} ${isAr ? "وإدارة المبيعات" : "& Sales Management"}`,
+        q6: isAr
+          ? "تحديث حالة الصفقة وتأكيد موعد الإغلاق النهائي واستلام الدفعة الأولى"
+          : "Update deal status, confirm final closing date, and receive first milestone payment",
+      });
+    }
+
+    if (proposalDeal && proposalDeal.id !== stalledDeal?.id) {
+      items.push({
         id: "DEC-102",
         priority: "P2",
         badge: isAr ? "مخاطر عالية (P2)" : "High Risk (P2)",
         title: isAr
-          ? "تآكل هامش الربح في مشروع مركز الفطيم اللوجستي"
-          : "Margin Erosion Risk: Al Futtaim Logistics Hub Expansion",
-        dealValue: 320000,
-        owner: getActiveOwnerDisplay(isAr ? "عمر طارق" : "Omar Tarek"),
-        roleOwner: isAr ? "مهندس حلول تقنية" : "Solutions Engineer",
+          ? `تأكيد نطاق العرض المالي: ${proposalDeal.company}`
+          : `Proposal Review & Scope Confirmation: ${proposalDeal.company}`,
+        dealValue: proposalDeal.value,
+        owner: getActiveOwnerDisplay(proposalDeal.owner),
+        roleOwner: isAr ? "فريق العروض الفنية والمالية" : "Technical & Commercial Presales",
         q1: isAr
-          ? "تم تقديم 3 مراجعات فنية لجدول الكميات (BOQ) دون تعديل السعر النهائي."
-          : "3 separate engineering revisions submitted to customer without commercial price adjustment.",
+          ? `العرض معلق في مرحلة ${proposalDeal.stageLabel} منذ ${proposalDeal.agingDays} يوماً بانتظار اعتماد الترسية.`
+          : `Quotation pending in ${proposalDeal.stageLabel} for ${proposalDeal.agingDays} days awaiting final award.`,
         q2: isAr
-          ? "تغير متطلبات العميل الهندسية وتوسيع نطاق الأعمال بعد تسليم العرض المالي الأولي."
-          : "Customer broadened scope of electrical infrastructure post-quote submission without formal change order.",
+          ? "تغير متطلبات المشروع أو وجود استفسارات حول جدول الكميات والتسعير تحتاج إلى حسم."
+          : "Project scope variations or BOQ pricing questions require formal commercial addendum.",
         q3: isAr
-          ? "انخفاض هامش الربح المتوقع بنسبة 8.5% في حال الاستمرار بالأسعار السابقة."
-          : "Estimated 8.5% gross margin reduction if delivered at original unadjusted pricing.",
+          ? `تجميد قيمة صفقة قدرها ${fmtMoney(proposalDeal.value)} وتعطيل تخصيص الموارد التنفيذية.`
+          : `Capital lock of ${fmtMoney(proposalDeal.value)} delaying project resource allocation.`,
         q4: isAr
-          ? "تجميد النطاق الهندسي الحالي وإصدار ملحق مالي يعكس البنود المستحدثة قبل الترسية."
-          : "Freeze engineering scope and issue formal commercial addendum reflecting new items prior to contract.",
-        q5: getActiveOwnerDisplay(isAr ? "عمر طارق وإدارة المالية" : "Omar Tarek & Finance Controller"),
-        q6: isAr ? "اعتماد جدول الكميات المعدل بهامش ربح لا يقل عن 22%" : "Approved revised BOQ retaining at least 22% gross margin",
-      },
-      {
+          ? "تجميد النطاق الهندسي وإصدار ملحق مالي معتمد يضمن هوامش الربحية المستهدفة."
+          : "Freeze technical scope and submit verified commercial addendum protecting target margins.",
+        q5: `${getActiveOwnerDisplay(proposalDeal.owner)} ${isAr ? "والإدارة التجارية" : "& Commercial Directorate"}`,
+        q6: isAr
+          ? "اعتماد العرض النهائي وتوقيع أمر التوريد والترسية"
+          : "Approve finalized quotation and secure formal purchase award",
+      });
+    }
+
+    if (fastCloseDeal) {
+      items.push({
         id: "DEC-103",
         priority: "P1",
         badge: isAr ? "فرصة إغلاق وشيك (P1)" : "Fast Close (P1)",
         title: isAr
-          ? "فرصة إغلاق وشيك: مستشفى العاصمة الطبية (المرحلة 2)"
-          : "Fast-Close Opportunity: Capital Medical City (Phase 2)",
-        dealValue: 750000,
-        owner: getActiveOwnerDisplay(isAr ? "سارة منصور" : "Sara Mansour"),
-        roleOwner: isAr ? "مسؤول حسابات استراتيجية" : "Key Account Executive",
+          ? `فرصة إغلاق وشيك: ${fastCloseDeal.company || fastCloseDeal.contact || `Lead #${fastCloseDeal.id}`}`
+          : `Fast-Close Opportunity: ${fastCloseDeal.company || fastCloseDeal.contact || `Lead #${fastCloseDeal.id}`}`,
+        dealValue: Number(fastCloseDeal.value) || 0,
+        owner: getActiveOwnerDisplay(fastCloseDeal.owner),
+        roleOwner: isAr ? "مسؤول حسابات استراتيجية" : "Key Account Manager",
         q1: isAr
-          ? "المواصفات الفنية اعتمدت بالكامل، والعميل طلب خصم تعجيل 3.5% للدفع الفوري."
-          : "Technical specifications approved 100%; client requested 3.5% prompt-payment discount to sign today.",
+          ? `نسبة احتمالية الفوز بالصفقة بلغت ${fastCloseDeal.probability || 70}% بقيمة ${fmtMoney(Number(fastCloseDeal.value) || 0)}.`
+          : `Deal win probability verified at ${fastCloseDeal.probability || 70}% with pipeline value of ${fmtMoney(Number(fastCloseDeal.value) || 0)}.`,
         q2: isAr
-          ? "توفر سيولة لدى العميل ويرغب في حجز أسبقية التوريد قبل زيادة أسعار المواد."
-          : "Client has allocated capital budget and requests priority delivery ahead of supplier price increase.",
+          ? "اكتمال المتطلبات الأساسية وجاهزية العميل للتعاقد الفوري في حال تقديم حوافز دفع مناسبة."
+          : "Client technical approvals complete; procurement ready to sign given standard payment flexibility.",
         q3: isAr
-          ? "إمكانية تحقيق 75% من هدف الربع الرابع المتبقي في صفقة واحدة مؤكدة."
-          : "Opportunity to fulfill 75% of remaining Q4 team quota with a single verified deal.",
+          ? `إغلاق هذه الصفقة يضيف ${fmtMoney(Number(fastCloseDeal.value) || 0)} مباشرة لإنجاز التارجت الفصلي.`
+          : `Securing this deal adds ${fmtMoney(Number(fastCloseDeal.value) || 0)} straight to period quota attainment.`,
         q4: isAr
-          ? "الموافقة الفورية على خصم السداد النقدي بنسبة 3.5% وتجهيز مسودة العقد اليوم."
-          : "Approve 3.5% prompt payment discount immediately and deliver contract draft today.",
-        q5: getActiveOwnerDisplay(isAr ? "سارة منصور والإدارة التجارية" : "Sara Mansour & Commercial Director"),
-        q6: isAr ? "إيداع الدفعة الأولى قبل 30 نوفمبر 2026" : "Down payment banked before November 30, 2026",
-      },
-    ];
-  }, [isAr, isAccountActive]);
+          ? "الموافقة على تسهيلات السداد المعتمدة وإرسال مسودة العقد النهائي للتوقيع اليوم."
+          : "Approve standard payment schedule incentives and send final contract execution draft today.",
+        q5: `${getActiveOwnerDisplay(fastCloseDeal.owner)} ${isAr ? "والإدارة التنفيذية" : "& Executive Directorate"}`,
+        q6: isAr
+          ? "توقيع العقد وإيداع الدفعة الأولى قبل نهاية الفترة"
+          : "Signed agreement and initial payment banked before period close",
+      });
+    }
+
+    return items;
+  }, [stagnantLeads, openLeads, isAr]);
 
   // Handlers
   const handlePeriodChange = (newPeriod: PeriodKey) => {
@@ -1703,51 +1801,37 @@ export function AdvancedReportsView({ panel }: Props) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border font-medium">
-                  <tr className="hover:bg-primary/5 transition">
-                    <td className="px-4 py-3 font-semibold text-foreground">
-                      <div>Urbnlanes Headquarters</div>
-                      <div className="text-[10px] text-muted-foreground">Commercial Complex · Cairo</div>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{getActiveOwnerDisplay(isAr ? "كريم عادل" : "Karim Adel")}</td>
-                    <td className="px-4 py-3 font-bold text-amber-600">Negotiation</td>
-                    <td className="px-4 py-3 font-mono font-bold text-foreground">$480,000</td>
-                    <td className="px-4 py-3 text-rose-600 font-bold">48 {isAr ? "يوماً" : "Days"}</td>
-                    <td className="px-4 py-3 text-end">
-                      <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold text-rose-600">
-                        {isAr ? "خطاب ضمان تنفيذي" : "Executive Warranty Letter"}
-                      </span>
-                    </td>
-                  </tr>
-                  <tr className="hover:bg-primary/5 transition">
-                    <td className="px-4 py-3 font-semibold text-foreground">
-                      <div>Al Futtaim Logistics Hub</div>
-                      <div className="text-[10px] text-muted-foreground">Logistics & Warehousing · Dubai</div>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{getActiveOwnerDisplay(isAr ? "عمر طارق" : "Omar Tarek")}</td>
-                    <td className="px-4 py-3 font-bold text-amber-600">Quotation Revision</td>
-                    <td className="px-4 py-3 font-mono font-bold text-foreground">$320,000</td>
-                    <td className="px-4 py-3 text-rose-600 font-bold">36 {isAr ? "يوماً" : "Days"}</td>
-                    <td className="px-4 py-3 text-end">
-                      <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-600">
-                        {isAr ? "تجميد النطاق وتعديل السعر" : "Freeze Scope & Addendum"}
-                      </span>
-                    </td>
-                  </tr>
-                  <tr className="hover:bg-primary/5 transition">
-                    <td className="px-4 py-3 font-semibold text-foreground">
-                      <div>Palm Hills Business Park</div>
-                      <div className="text-[10px] text-muted-foreground">Infrastructure Systems</div>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{getActiveOwnerDisplay(isAr ? "سارة منصور" : "Sara Mansour")}</td>
-                    <td className="px-4 py-3 font-bold text-blue-600">Proposal</td>
-                    <td className="px-4 py-3 font-mono font-bold text-foreground">$210,000</td>
-                    <td className="px-4 py-3 text-amber-600 font-bold">31 {isAr ? "يوماً" : "Days"}</td>
-                    <td className="px-4 py-3 text-end">
-                      <span className="rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-600">
-                        {isAr ? "متابعة مع مدير المشتريات" : "Procurement Follow-up"}
-                      </span>
-                    </td>
-                  </tr>
+                  {stagnantLeads.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                        {isAr ? "لا توجد صفقات راكدة أو عالية المخاطر حالياً في هذه الفترة" : "No stagnant or high-risk deals found in this period"}
+                      </td>
+                    </tr>
+                  ) : (
+                    stagnantLeads.slice(0, 15).map((deal) => (
+                      <tr key={deal.id} className="hover:bg-primary/5 transition">
+                        <td className="px-4 py-3 font-semibold text-foreground">
+                          <div>{deal.company}</div>
+                          <div className="text-[10px] text-muted-foreground">{deal.subtitle}</div>
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">{getActiveOwnerDisplay(deal.owner)}</td>
+                        <td className="px-4 py-3 font-bold" style={{ color: deal.stageColor }}>
+                          {deal.stageLabel}
+                        </td>
+                        <td className="px-4 py-3 font-mono font-bold text-foreground">
+                          {fmtMoney(deal.value)}
+                        </td>
+                        <td className="px-4 py-3 text-rose-600 font-bold">
+                          {deal.agingDays} {isAr ? "يوماً" : "Days"}
+                        </td>
+                        <td className="px-4 py-3 text-end">
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${deal.actionBadgeColor}`}>
+                            {deal.prescribedAction}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -2019,8 +2103,8 @@ export function AdvancedReportsView({ panel }: Props) {
                 </div>
                 <p className="text-muted-foreground">
                   {isAr
-                    ? `توجد ${auditResults.staleDealsCount} صفقات راكدة بقيمة إجمالية ${fmtMoney(auditResults.staleDealsValue || 480000)}. التوصية المباشرة هي إصدار خطاب ضمان تنفيذي لصفقة Urbnlanes وتجميد النطاق لصفقة الفطيم.`
-                    : `${auditResults.staleDealsCount} opportunities currently stalled totaling ${fmtMoney(auditResults.staleDealsValue || 480000)}. Top priority: Executive warranty sponsorship for Urbnlanes HQ ($480K) and scope-freeze addendum for Al Futtaim ($320K).`}
+                    ? `توجد ${auditResults.staleDealsCount} صفقات راكدة بقيمة إجمالية ${fmtMoney(auditResults.staleDealsValue)}. التوصية المباشرة هي تركيز المتابعة التنفيذية على أعلى الصفقات ركوداً وتحديث خطط العمل مع العملاء.`
+                    : `${auditResults.staleDealsCount} opportunities currently stalled totaling ${fmtMoney(auditResults.staleDealsValue)}. Immediate action: Focus executive follow-up on top aging deals and update customer recovery plans.`}
                 </p>
               </div>
 
