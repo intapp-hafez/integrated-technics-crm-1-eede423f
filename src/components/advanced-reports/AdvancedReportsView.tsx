@@ -145,9 +145,17 @@ export function AdvancedReportsView({ panel }: Props) {
 
   const getActiveOwnerDisplay = (ownerName?: string): string => {
     if (!ownerName || ownerName === "-" || ownerName.toLowerCase() === "unassigned" || !isAccountActive(ownerName)) {
-      return isAr ? "غير معين" : "Unassigned";
+      return "—";
     }
     return ownerName;
+  };
+
+  const getResponsiblePerson = (ownerName?: string, defaultDept?: string): string => {
+    const dept = defaultDept || (isAr ? "إدارة المبيعات" : "Sales Management");
+    if (!ownerName || ownerName === "-" || ownerName.toLowerCase() === "unassigned" || !isAccountActive(ownerName)) {
+      return dept;
+    }
+    return `${ownerName} & ${dept}`;
   };
 
   // ─────────────────────────────────────────────────────────────
@@ -222,7 +230,6 @@ export function AdvancedReportsView({ panel }: Props) {
   // 100% Real Live Stagnant & Aging Pipeline Leads Diagnostic
   const stagnantLeads = useMemo(() => {
     return openLeads
-      .filter((l) => isAccountActive(l.owner))
       .map((l) => {
         const { inactiveDays } = getLeadLastActivity(l, activities, (history as any) || []);
         const days = Math.max(1, inactiveDays);
@@ -266,7 +273,14 @@ export function AdvancedReportsView({ panel }: Props) {
         };
       })
       .sort((a, b) => b.agingDays - a.agingDays);
-  }, [openLeads, activities, history, settings, isAr, isAccountActive]);
+  }, [openLeads, activities, history, settings, isAr]);
+
+  const neglectedAccountsCount = useMemo(() => {
+    return openLeads.filter((l) => {
+      const { inactiveDays } = getLeadLastActivity(l, activities, (history as any) || []);
+      return inactiveDays >= 60;
+    }).length;
+  }, [openLeads, activities, history]);
 
   // Core Value Aggregations
   const grossPipelineValue = useMemo(
@@ -441,9 +455,13 @@ export function AdvancedReportsView({ panel }: Props) {
     const q3: typeof openLeads = []; // Mod Val, High Prob -> Velocity Volume
     const q4: typeof openLeads = []; // Mod Val, Low Prob -> Requalification / Nurture
 
-    const medianVal = 400000;
+    const values = openLeads
+      .map((l) => Number(l.value) || 0)
+      .filter((v) => v > 0)
+      .sort((a, b) => a - b);
+    const medianVal = values.length > 0 ? values[Math.floor(values.length / 2)] : 250000;
+
     openLeads
-      .filter((l) => isAccountActive(l.owner))
       .forEach((l) => {
         const val = Number(l.value) || 0;
         const prob = Number(l.probability) || 50;
@@ -453,8 +471,8 @@ export function AdvancedReportsView({ panel }: Props) {
         else q4.push(l);
       });
 
-    return { q1, q2, q3, q4 };
-  }, [openLeads, isAccountActive]);
+    return { q1, q2, q3, q4, medianVal };
+  }, [openLeads]);
 
   // ─────────────────────────────────────────────────────────────
   // 2. SALES PERFORMANCE MATRIX (STRICTLY REGISTERED EMPLOYEES)
@@ -566,9 +584,6 @@ export function AdvancedReportsView({ panel }: Props) {
     const missingCloseDateList: typeof periodLeads = [];
 
     periodLeads.forEach((l) => {
-      // Exclude leads whose owner is an inactive account
-      if (l.owner && !isAccountActive(l.owner)) return;
-
       if (!l.phone || !l.phone.trim()) {
         missingPhoneList.push(l);
       } else {
@@ -764,7 +779,7 @@ export function AdvancedReportsView({ panel }: Props) {
         q4: isAr
           ? `${stalledDeal.prescribedAction}، وعقد جلسة إغلاق تنفيذية مع صانع القرار خلال 7 أيام.`
           : `${stalledDeal.prescribedAction}, and schedule executive alignment session with decision maker within 7 days.`,
-        q5: `${getActiveOwnerDisplay(stalledDeal.owner)} ${isAr ? "وإدارة المبيعات" : "& Sales Management"}`,
+        q5: getResponsiblePerson(stalledDeal.owner, isAr ? "إدارة المبيعات" : "Sales Management"),
         q6: isAr
           ? "تحديث حالة الصفقة وتأكيد موعد الإغلاق النهائي واستلام الدفعة الأولى"
           : "Update deal status, confirm final closing date, and receive first milestone payment",
@@ -794,7 +809,7 @@ export function AdvancedReportsView({ panel }: Props) {
         q4: isAr
           ? "تجميد النطاق الهندسي وإصدار ملحق مالي معتمد يضمن هوامش الربحية المستهدفة."
           : "Freeze technical scope and submit verified commercial addendum protecting target margins.",
-        q5: `${getActiveOwnerDisplay(proposalDeal.owner)} ${isAr ? "والإدارة التجارية" : "& Commercial Directorate"}`,
+        q5: getResponsiblePerson(proposalDeal.owner, isAr ? "الإدارة التجارية" : "Commercial Directorate"),
         q6: isAr
           ? "اعتماد العرض النهائي وتوقيع أمر التوريد والترسية"
           : "Approve finalized quotation and secure formal purchase award",
@@ -824,7 +839,7 @@ export function AdvancedReportsView({ panel }: Props) {
         q4: isAr
           ? "الموافقة على تسهيلات السداد المعتمدة وإرسال مسودة العقد النهائي للتوقيع اليوم."
           : "Approve standard payment schedule incentives and send final contract execution draft today.",
-        q5: `${getActiveOwnerDisplay(fastCloseDeal.owner)} ${isAr ? "والإدارة التنفيذية" : "& Executive Directorate"}`,
+        q5: getResponsiblePerson(fastCloseDeal.owner, isAr ? "الإدارة التنفيذية" : "Executive Directorate"),
         q6: isAr
           ? "توقيع العقد وإيداع الدفعة الأولى قبل نهاية الفترة"
           : "Signed agreement and initial payment banked before period close",
@@ -1679,7 +1694,8 @@ export function AdvancedReportsView({ panel }: Props) {
                           <div>
                             <div className="font-bold text-foreground">{deal.company}</div>
                             <div className="text-[10px] text-muted-foreground">
-                              {getActiveOwnerDisplay(deal.owner)} · {deal.status} · {deal.probability}%
+                              {getActiveOwnerDisplay(deal.owner) !== "—" ? `${getActiveOwnerDisplay(deal.owner)} · ` : ""}
+                              {deal.status} · {deal.probability}%
                             </div>
                           </div>
                           <div className="text-end font-mono font-bold text-rose-600 dark:text-rose-400">
@@ -1731,7 +1747,8 @@ export function AdvancedReportsView({ panel }: Props) {
                           <div>
                             <div className="font-bold text-foreground">{deal.company}</div>
                             <div className="text-[10px] text-muted-foreground">
-                              {getActiveOwnerDisplay(deal.owner)} · {deal.status} · {deal.probability}%
+                              {getActiveOwnerDisplay(deal.owner) !== "—" ? `${getActiveOwnerDisplay(deal.owner)} · ` : ""}
+                              {deal.status} · {deal.probability}%
                             </div>
                           </div>
                           <div className="text-end font-mono font-bold text-emerald-600 dark:text-emerald-400">
@@ -1778,7 +1795,8 @@ export function AdvancedReportsView({ panel }: Props) {
                         <div>
                           <div className="font-semibold text-foreground">{deal.company}</div>
                           <div className="text-[10px] text-muted-foreground">
-                            {getActiveOwnerDisplay(deal.owner)} · {deal.probability}%
+                            {getActiveOwnerDisplay(deal.owner) !== "—" ? `${getActiveOwnerDisplay(deal.owner)} · ` : ""}
+                            {deal.probability}%
                           </div>
                         </div>
                         <div className="text-end font-mono text-muted-foreground">
@@ -1824,7 +1842,8 @@ export function AdvancedReportsView({ panel }: Props) {
                         <div>
                           <div className="font-bold text-foreground">{deal.company}</div>
                           <div className="text-[10px] text-muted-foreground">
-                            {getActiveOwnerDisplay(deal.owner)} · {deal.probability}%
+                            {getActiveOwnerDisplay(deal.owner) !== "—" ? `${getActiveOwnerDisplay(deal.owner)} · ` : ""}
+                            {deal.probability}%
                           </div>
                         </div>
                         <div className="text-end font-mono font-bold text-blue-600 dark:text-blue-400">
@@ -1858,7 +1877,7 @@ export function AdvancedReportsView({ panel }: Props) {
                 <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold text-rose-600">Exposure</span>
               </div>
               <div className="mt-2 font-mono text-2xl font-extrabold text-rose-600 dark:text-rose-400">
-                {fmtMoney(auditResults.staleDealsValue || 480000)}
+                {fmtMoney(auditResults.staleDealsValue)}
               </div>
               <div className="mt-1 text-[11px] text-muted-foreground">{auditResults.staleDealsCount} {isAr ? "صفقة معرضة للضياع" : "deals in danger of slippage"}</div>
             </div>
@@ -1879,7 +1898,7 @@ export function AdvancedReportsView({ panel }: Props) {
                 <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "حسابات شركات مهملة (>60 يوم)" : "Neglected Enterprise Accounts"}</span>
                 <span className="rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-600">Dormant</span>
               </div>
-              <div className="mt-2 font-mono text-2xl font-extrabold text-foreground">14 {isAr ? "حساب" : "Accounts"}</div>
+              <div className="mt-2 font-mono text-2xl font-extrabold text-foreground">{neglectedAccountsCount} {isAr ? "حساب" : "Accounts"}</div>
               <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "دون أي تواصل ميداني أو مكالمة منذ شهرين" : "zero touchpoints in past 60 days"}</div>
             </div>
           </div>
@@ -1918,7 +1937,15 @@ export function AdvancedReportsView({ panel }: Props) {
                     stagnantLeads.slice(0, 15).map((deal) => (
                       <tr key={deal.id} className="hover:bg-primary/5 transition">
                         <td className="px-4 py-3 font-semibold text-foreground">
-                          <div>{deal.company}</div>
+                          <a
+                            href={`/${panel}/leads?q=${encodeURIComponent(deal.company || deal.id)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 hover:text-primary transition group"
+                          >
+                            <span>{deal.company}</span>
+                            <ExternalLink className="h-3 w-3 opacity-0 group-hover:opacity-100 transition" />
+                          </a>
                           <div className="text-[10px] text-muted-foreground">{deal.subtitle}</div>
                         </td>
                         <td className="px-4 py-3 text-muted-foreground">{getActiveOwnerDisplay(deal.owner)}</td>
@@ -2330,7 +2357,7 @@ export function AdvancedReportsView({ panel }: Props) {
                             </td>
                             <td className="px-4 py-3 text-end">
                               <a
-                                href={`/admin/leads?q=${encodeURIComponent(item.company || item.id)}`}
+                                href={`/${panel}/leads?q=${encodeURIComponent(item.company || item.id)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 rounded-lg border border-border bg-secondary/50 px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-secondary hover:text-primary transition shadow-2xs"

@@ -773,7 +773,7 @@ function AdminDashboard() {
       </div>
 
       {/* Quick actions */}
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Link
           to="/admin/leads"
           className="group flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 shadow-[var(--shadow-soft)] transition hover:bg-primary/10 hover:shadow-md"
@@ -1218,14 +1218,21 @@ function AdminDashboard() {
         */}
 
         <div className="rounded-xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
-          <h3 className="font-display text-base font-bold text-foreground">{t("leadSources")}</h3>
-          <p className="text-xs text-muted-foreground">{t("whereLeadsComeFrom")}</p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="font-display text-base font-bold text-foreground">{t("leadSources")}</h3>
+              <p className="text-xs text-muted-foreground">{t("whereLeadsComeFrom")}</p>
+            </div>
+            <Link to="/admin/leads" className="text-xs font-semibold text-primary hover:underline">
+              {t("viewAll")}
+            </Link>
+          </div>
           {sources.length === 0 ? (
             <div className="mt-6 text-xs text-muted-foreground">{t("noSourceData")}</div>
           ) : (
-            <>
-              <div className="mt-5 flex items-center gap-4">
-                {/* Donut */}
+            <div className="mt-5 grid grid-cols-1 items-center gap-6 sm:grid-cols-3">
+              {/* Donut & Total */}
+              <div className="flex items-center justify-center gap-4">
                 <div className="relative h-28 w-28 shrink-0">
                   <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
                     {(() => {
@@ -1261,22 +1268,26 @@ function AdminDashboard() {
                     </span>
                   </div>
                 </div>
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  {sources.slice(0, 5).map((s) => (
-                    <div key={s.name} className="flex items-center justify-between text-xs">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{ background: s.color }}
-                        />
-                        <span className="truncate font-semibold text-foreground">{s.name}</span>
-                      </div>
-                      <span className="font-mono text-muted-foreground">{s.pct}%</span>
-                    </div>
-                  ))}
-                </div>
               </div>
-            </>
+
+              {/* Sources Breakdown Grid */}
+              <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {sources.slice(0, 6).map((s) => (
+                  <div key={s.name} className="flex items-center justify-between rounded-lg border border-border bg-secondary/30 px-3 py-2 text-xs">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ background: s.color }}
+                      />
+                      <span className="truncate font-semibold text-foreground">{s.name}</span>
+                    </div>
+                    <span className="font-mono text-xs font-bold text-foreground">
+                      {s.count} <span className="text-[10px] text-muted-foreground font-normal">({s.pct}%)</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
         </div>
       </div>
