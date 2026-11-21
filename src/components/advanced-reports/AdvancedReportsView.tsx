@@ -124,6 +124,12 @@ export function AdvancedReportsView({ panel }: Props) {
         if ((matchedEmp as any).active === false || (matchedEmp as any).status === "inactive") {
           return false;
         }
+        const linkedUser = users?.find(
+          (u) => u.profileId === matchedEmp.id || u.id === (matchedEmp as any).userId,
+        );
+        if (linkedUser && (linkedUser.active === false || (linkedUser as any).status === "inactive")) {
+          return false;
+        }
       }
 
       return true;
@@ -131,11 +137,8 @@ export function AdvancedReportsView({ panel }: Props) {
   }, [users, employees]);
 
   const getActiveOwnerDisplay = (ownerName?: string): string => {
-    if (!ownerName || ownerName === "-" || ownerName.toLowerCase() === "unassigned") {
+    if (!ownerName || ownerName === "-" || ownerName.toLowerCase() === "unassigned" || !isAccountActive(ownerName)) {
       return isAr ? "غير معين" : "Unassigned";
-    }
-    if (!isAccountActive(ownerName)) {
-      return isAr ? "غير معين (حساب غير نشط)" : "Unassigned (Inactive Account)";
     }
     return ownerName;
   };
@@ -212,6 +215,7 @@ export function AdvancedReportsView({ panel }: Props) {
   // 100% Real Live Stagnant & Aging Pipeline Leads Diagnostic
   const stagnantLeads = useMemo(() => {
     return openLeads
+      .filter((l) => isAccountActive(l.owner))
       .map((l) => {
         const { inactiveDays } = getLeadLastActivity(l, activities, (history as any) || []);
         const days = Math.max(1, inactiveDays);
@@ -255,7 +259,7 @@ export function AdvancedReportsView({ panel }: Props) {
         };
       })
       .sort((a, b) => b.agingDays - a.agingDays);
-  }, [openLeads, activities, history, settings, isAr]);
+  }, [openLeads, activities, history, settings, isAr, isAccountActive]);
 
   // Core Value Aggregations
   const grossPipelineValue = useMemo(
@@ -431,17 +435,19 @@ export function AdvancedReportsView({ panel }: Props) {
     const q4: typeof openLeads = []; // Mod Val, Low Prob -> Requalification / Nurture
 
     const medianVal = 400000;
-    openLeads.forEach((l) => {
-      const val = Number(l.value) || 0;
-      const prob = Number(l.probability) || 50;
-      if (val >= medianVal && prob >= 60) q1.push(l);
-      else if (val >= medianVal && prob < 60) q2.push(l);
-      else if (val < medianVal && prob >= 60) q3.push(l);
-      else q4.push(l);
-    });
+    openLeads
+      .filter((l) => isAccountActive(l.owner))
+      .forEach((l) => {
+        const val = Number(l.value) || 0;
+        const prob = Number(l.probability) || 50;
+        if (val >= medianVal && prob >= 60) q1.push(l);
+        else if (val >= medianVal && prob < 60) q2.push(l);
+        else if (val < medianVal && prob >= 60) q3.push(l);
+        else q4.push(l);
+      });
 
     return { q1, q2, q3, q4 };
-  }, [openLeads]);
+  }, [openLeads, isAccountActive]);
 
   // ─────────────────────────────────────────────────────────────
   // 2. SALES PERFORMANCE MATRIX (STRICTLY REGISTERED EMPLOYEES)
@@ -610,15 +616,16 @@ export function AdvancedReportsView({ panel }: Props) {
       stagnantLeads.find((l) => l.id !== stalledDeal?.id) ||
       stalledDeal;
 
+    const activeOpenLeads = openLeads.filter((l) => isAccountActive(l.owner));
     const fastCloseDeal =
-      [...openLeads]
+      [...activeOpenLeads]
         .filter((l) => l.id !== stalledDeal?.id && l.id !== proposalDeal?.id)
         .sort((a, b) => {
           const scoreB = (Number(b.probability) || 0) * (Number(b.value) || 0);
           const scoreA = (Number(a.probability) || 0) * (Number(a.value) || 0);
           return scoreB - scoreA;
         })[0] ||
-      [...openLeads].sort((a, b) => (Number(b.value) || 0) - (Number(a.value) || 0))[0];
+      [...activeOpenLeads].sort((a, b) => (Number(b.value) || 0) - (Number(a.value) || 0))[0];
 
     const items: Array<{
       id: string;
@@ -727,7 +734,7 @@ export function AdvancedReportsView({ panel }: Props) {
     }
 
     return items;
-  }, [stagnantLeads, openLeads, isAr]);
+  }, [stagnantLeads, openLeads, isAr, isAccountActive]);
 
   // Handlers
   const handlePeriodChange = (newPeriod: PeriodKey) => {
