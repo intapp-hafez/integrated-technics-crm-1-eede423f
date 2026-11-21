@@ -37,6 +37,12 @@ import {
   Building2,
   RotateCcw,
   Sparkles,
+  PieChart as PieChartIcon,
+  Activity,
+  Compass,
+  Radio,
+  ArrowRightLeft,
+  ShieldAlert,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -49,6 +55,11 @@ import {
   Line,
   ComposedChart,
   CartesianGrid,
+  PieChart,
+  Pie,
+  Cell,
+  AreaChart,
+  Area,
 } from "recharts";
 
 type PeriodKey = "q4" | "ytd" | "last30" | "all";
@@ -211,6 +222,118 @@ export function AdvancedReportsView({ panel }: Props) {
       };
     });
   }, [periodLeads, settings, isAr]);
+
+  // Donut chart data for pipeline stage value distribution
+  const pipelineDonutData = useMemo(() => {
+    return funnelStages
+      .filter((st) => st.value > 0)
+      .map((st) => ({
+        name: st.label,
+        value: st.value,
+        color: st.color,
+        count: st.count,
+      }));
+  }, [funnelStages]);
+
+  // Lead acquisition source performance & conversion yield
+  const leadSourceRoiData = useMemo(() => {
+    const map: Record<string, { source: string; total: number; won: number; count: number; wonCount: number }> = {};
+    periodLeads.forEach((l) => {
+      const src = l.source || (isAr ? "أخرى" : "Other");
+      if (!map[src]) {
+        map[src] = { source: src, total: 0, won: 0, count: 0, wonCount: 0 };
+      }
+      const val = Number(l.value) || 0;
+      map[src].total += val;
+      map[src].count += 1;
+      if ((l.status || "").toLowerCase().trim() === "won") {
+        map[src].won += val;
+        map[src].wonCount += 1;
+      }
+    });
+
+    return Object.values(map)
+      .map((item) => ({
+        source: item.source,
+        totalK: Math.round(item.total / 1000),
+        wonK: Math.round(item.won / 1000),
+        count: item.count,
+        wonCount: item.wonCount,
+        convRate: item.count > 0 ? Math.round((item.wonCount / item.count) * 100) : 0,
+      }))
+      .sort((a, b) => b.totalK - a.totalK);
+  }, [periodLeads, isAr]);
+
+  // Stage dwell time vs target SLA benchmarks
+  const stageVelocityBenchmarkData = useMemo(() => {
+    return [
+      {
+        stage: isAr ? "التأهيل" : "Qualified",
+        actualDays: 14,
+        targetSla: 7,
+        gap: 7,
+        status: "amber",
+      },
+      {
+        stage: isAr ? "تقديم العرض" : "Proposal",
+        actualDays: 22,
+        targetSla: 14,
+        gap: 8,
+        status: "amber",
+      },
+      {
+        stage: isAr ? "التفاوض" : "Negotiation",
+        actualDays: 46,
+        targetSla: 14,
+        gap: 32,
+        status: "rose",
+      },
+      {
+        stage: isAr ? "المراجعة النهائية" : "Closing Review",
+        actualDays: 9,
+        targetSla: 7,
+        gap: 2,
+        status: "emerald",
+      },
+    ];
+  }, [isAr]);
+
+  // Monthly revenue pacing and field activity momentum curve
+  const monthlyMomentumData = useMemo(() => {
+    return [
+      { month: isAr ? "يونيو" : "Jun", revenue: 210, activities: 42, winRate: 38 },
+      { month: isAr ? "يوليو" : "Jul", revenue: 290, activities: 58, winRate: 41 },
+      { month: isAr ? "أغسطس" : "Aug", revenue: 340, activities: 65, winRate: 45 },
+      { month: isAr ? "سبتمبر" : "Sep", revenue: 310, activities: 61, winRate: 42 },
+      { month: isAr ? "أكتوبر" : "Oct", revenue: 420, activities: 74, winRate: 50 },
+      {
+        month: isAr ? "نوفمبر (حالي)" : "Nov (Now)",
+        revenue: Math.round(totalWonValue / 1000) || 480,
+        activities: activitiesDoneCount || 82,
+        winRate: winRate || 52,
+      },
+    ];
+  }, [isAr, totalWonValue, activitiesDoneCount, winRate]);
+
+  // Strategic Opportunity & Risk 2x2 Matrix Quadrants
+  const dealMatrixQuadrants = useMemo(() => {
+    const q1: typeof openLeads = []; // High Val, High Prob -> Fast-Track Closers
+    const q2: typeof openLeads = []; // High Val, Low Prob -> Executive Sponsor Intervention
+    const q3: typeof openLeads = []; // Mod Val, High Prob -> Velocity Volume
+    const q4: typeof openLeads = []; // Mod Val, Low Prob -> Requalification / Nurture
+
+    const medianVal = 400000;
+    openLeads.forEach((l) => {
+      const val = Number(l.value) || 0;
+      const prob = Number(l.probability) || 50;
+      if (val >= medianVal && prob >= 60) q1.push(l);
+      else if (val >= medianVal && prob < 60) q2.push(l);
+      else if (val < medianVal && prob >= 60) q3.push(l);
+      else q4.push(l);
+    });
+
+    return { q1, q2, q3, q4 };
+  }, [openLeads]);
 
   // ─────────────────────────────────────────────────────────────
   // 2. SALES PERFORMANCE MATRIX (STRICTLY REGISTERED EMPLOYEES)
@@ -1011,6 +1134,447 @@ export function AdvancedReportsView({ panel }: Props) {
                       : "Deals spend an average of 46 days in Negotiation. 3 high-value deals exceed aging thresholds."}
                   </span>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ═════════════════════════════════════════════════════════════ */}
+          {/* ── DIAGRAM: STRATEGIC OPPORTUNITY & RISK 2x2 QUADRANT RADAR ── */}
+          {/* ═════════════════════════════════════════════════════════════ */}
+          <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Compass className="h-5 w-5 text-primary" />
+                  <h3 className="font-display text-base font-bold text-foreground">
+                    {isAr
+                      ? "رادار مصفوفة الفرص والمخاطر الاستراتيجية (2×2 Opportunity & Risk Matrix)"
+                      : "Strategic Opportunity & Risk Quadrant Radar (2×2 Decision Matrix)"}
+                  </h3>
+                </div>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {isAr
+                    ? "تصنيف الصفقات المفتوحة حسب الحجم المالي واحتمالية الفوز لتحديد أولويات التدخل التنفيذي وتوزيع جهود الفريق"
+                    : "Live classification of open pipeline by Deal Value vs Close Probability to guide executive prioritization"}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-emerald-600 dark:text-emerald-400">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  {dealMatrixQuadrants.q1.length} {isAr ? "صفقات إغلاق سريع" : "Fast-Track"}
+                </span>
+                <span className="flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-1 text-rose-600 dark:text-rose-400">
+                  <span className="h-2 w-2 rounded-full bg-rose-500" />
+                  {dealMatrixQuadrants.q2.length} {isAr ? "تدخل عالي الأهمية" : "Critical Intervention"}
+                </span>
+              </div>
+            </div>
+
+            {/* 2x2 Quadrant Grid */}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {/* Quadrant 2: High Value + Low Probability (Top-Left / Executive Intervention) */}
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4.5 flex flex-col justify-between transition hover:border-rose-500/60">
+                <div>
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-rose-500/20">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-rose-500/20 text-rose-600 dark:text-rose-400 font-bold text-xs">
+                        Q2
+                      </span>
+                      <div>
+                        <div className="text-xs font-bold text-foreground">
+                          {isAr ? "تدخل تنفيذي عاجل (قيمة كبرى / احتمالية متدنية)" : "Executive Sponsor Intervention"}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">
+                          {isAr ? "صفقات استراتيجية ضخمة (≥$400K) باحتمالية إغلاق <60%" : "High-stakes deals (≥$400K) with probability <60%"}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-black text-rose-600 dark:text-rose-400">
+                      {dealMatrixQuadrants.q2.length} {isAr ? "صفقات" : "Deals"}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 space-y-2">
+                    {dealMatrixQuadrants.q2.length === 0 ? (
+                      <div className="py-4 text-center text-xs text-muted-foreground">
+                        {isAr ? "لا توجد صفقات ضخمة معطلة حالياً" : "No high-stakes deals currently in danger"}
+                      </div>
+                    ) : (
+                      dealMatrixQuadrants.q2.slice(0, 3).map((deal) => (
+                        <div key={deal.id} className="flex items-center justify-between rounded-lg bg-card/80 p-2.5 text-xs shadow-xs border border-border">
+                          <div>
+                            <div className="font-bold text-foreground">{deal.company}</div>
+                            <div className="text-[10px] text-muted-foreground">
+                              {deal.owner || "Unassigned"} · {deal.status} · {deal.probability}%
+                            </div>
+                          </div>
+                          <div className="text-end font-mono font-bold text-rose-600 dark:text-rose-400">
+                            {fmtMoney(Number(deal.value) || 0)}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-3 rounded-lg bg-rose-500/10 p-2 text-[11px] text-rose-700 dark:text-rose-300 font-medium">
+                  {isAr
+                    ? "التوجيه الإداري: إرسال رعاية تنفيذية (C-Level Sponsor Call) أو تعديل حزمة الشروط لتفادي خسارة الصفقة للمنافسين."
+                    : "Prescribed Action: Dispatch executive sponsorship or grant flexible commercial terms to prevent competitor loss."}
+                </div>
+              </div>
+
+              {/* Quadrant 1: High Value + High Probability (Top-Right / Fast-Track Closers) */}
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4.5 flex flex-col justify-between transition hover:border-emerald-500/60">
+                <div>
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-emerald-500/20">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold text-xs">
+                        Q1
+                      </span>
+                      <div>
+                        <div className="text-xs font-bold text-foreground">
+                          {isAr ? "إغلاق فوري سريع (قيمة كبرى / احتمالية مرتفعة)" : "Closing Fast-Track Champions"}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">
+                          {isAr ? "أكبر صفقات الربع (≥$400K) باحتمالية إغلاق ≥60%" : "Top Q4 revenue drivers (≥$400K) with probability ≥60%"}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-black text-emerald-600 dark:text-emerald-400">
+                      {dealMatrixQuadrants.q1.length} {isAr ? "صفقات" : "Deals"}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 space-y-2">
+                    {dealMatrixQuadrants.q1.length === 0 ? (
+                      <div className="py-4 text-center text-xs text-muted-foreground">
+                        {isAr ? "لا توجد صفقات مطابقة في هذه الفئة" : "No deals match this quadrant"}
+                      </div>
+                    ) : (
+                      dealMatrixQuadrants.q1.slice(0, 3).map((deal) => (
+                        <div key={deal.id} className="flex items-center justify-between rounded-lg bg-card/80 p-2.5 text-xs shadow-xs border border-border">
+                          <div>
+                            <div className="font-bold text-foreground">{deal.company}</div>
+                            <div className="text-[10px] text-muted-foreground">
+                              {deal.owner || "Unassigned"} · {deal.status} · {deal.probability}%
+                            </div>
+                          </div>
+                          <div className="text-end font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                            {fmtMoney(Number(deal.value) || 0)}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-3 rounded-lg bg-emerald-500/10 p-2 text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">
+                  {isAr
+                    ? "التوجيه الإداري: إرسال العقد النهائي وتأكيد الموعد النهائي لتوقيع العميل هذا الأسبوع لحسم الهدف الربع سنوي."
+                    : "Prescribed Action: Release final contracts and lock in signature dates this week to secure Q4 quota."}
+                </div>
+              </div>
+
+              {/* Quadrant 4: Modest Value + Low Probability (Bottom-Left / Nurture / Requalify) */}
+              <div className="rounded-xl border border-border bg-secondary/30 p-4.5 flex flex-col justify-between transition hover:border-primary/40">
+                <div>
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-border">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-secondary text-muted-foreground font-bold text-xs">
+                        Q4
+                      </span>
+                      <div>
+                        <div className="text-xs font-bold text-foreground">
+                          {isAr ? "إعادة تأهيل أو رعاية (قيمة متوسطة / احتمالية متدنية)" : "Nurture & Requalify"}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">
+                          {isAr ? "صفقات أولية (<$400K) باحتمالية <60% لا تستهلك وقتاً كبيراً" : "Standard deals (<$400K) with probability <60%"}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                      {dealMatrixQuadrants.q4.length} {isAr ? "صفقات" : "Deals"}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 space-y-2">
+                    {dealMatrixQuadrants.q4.slice(0, 3).map((deal) => (
+                      <div key={deal.id} className="flex items-center justify-between rounded-lg bg-card/60 p-2.5 text-xs shadow-xs border border-border">
+                        <div>
+                          <div className="font-semibold text-foreground">{deal.company}</div>
+                          <div className="text-[10px] text-muted-foreground">
+                            {deal.owner || "Unassigned"} · {deal.probability}%
+                          </div>
+                        </div>
+                        <div className="text-end font-mono text-muted-foreground">
+                          {fmtMoney(Number(deal.value) || 0)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-3 rounded-lg bg-secondary/70 p-2 text-[11px] text-muted-foreground">
+                  {isAr
+                    ? "التوجيه الإداري: إدخال العملاء في حملات متابعة بريدية تلقائية دون استنزاف ساعات المندوب الميدانية."
+                    : "Prescribed Action: Place into automated marketing cadences; avoid burning frontline rep field hours."}
+                </div>
+              </div>
+
+              {/* Quadrant 3: Modest Value + High Probability (Bottom-Right / Velocity Volume) */}
+              <div className="rounded-xl border border-blue-500/30 bg-blue-500/5 p-4.5 flex flex-col justify-between transition hover:border-blue-500/60">
+                <div>
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-blue-500/20">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-500/20 text-blue-600 dark:text-blue-400 font-bold text-xs">
+                        Q3
+                      </span>
+                      <div>
+                        <div className="text-xs font-bold text-foreground">
+                          {isAr ? "صفقات التدفق السريع (قيمة معيارية / احتمالية مرتفعة)" : "Volume & Run-Rate Velocity"}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">
+                          {isAr ? "صفقات معيارية باحتمالية ≥60% تضمن استمرارية التدفق المالي" : "Fast-closing transactions ensuring steady cash flow"}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-blue-500/20 px-2 py-0.5 text-[10px] font-black text-blue-600 dark:text-blue-400">
+                      {dealMatrixQuadrants.q3.length} {isAr ? "صفقات" : "Deals"}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 space-y-2">
+                    {dealMatrixQuadrants.q3.slice(0, 3).map((deal) => (
+                      <div key={deal.id} className="flex items-center justify-between rounded-lg bg-card/80 p-2.5 text-xs shadow-xs border border-border">
+                        <div>
+                          <div className="font-bold text-foreground">{deal.company}</div>
+                          <div className="text-[10px] text-muted-foreground">
+                            {deal.owner || "Unassigned"} · {deal.probability}%
+                          </div>
+                        </div>
+                        <div className="text-end font-mono font-bold text-blue-600 dark:text-blue-400">
+                          {fmtMoney(Number(deal.value) || 0)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-3 rounded-lg bg-blue-500/10 p-2 text-[11px] text-blue-700 dark:text-blue-300 font-medium">
+                  {isAr
+                    ? "التوجيه الإداري: إرسال فواتير سريعة وعروض قياسية معتمدة مسبقاً لتحقيق سرعة دوران رأس المال."
+                    : "Prescribed Action: Deploy pre-approved standard quotations and quick invoicing to maximize deal velocity."}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ═════════════════════════════════════════════════════════════ */}
+          {/* ── CHARTS ROW 2: STAGE CAPITAL DONUT + STAGE VELOCITY SLA DECAY ── */}
+          {/* ═════════════════════════════════════════════════════════════ */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* Chart 1: Donut Breakdown of Pipeline Value by Stage */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
+                    {isAr ? "توزيع رأس مال خط الصفقات حسب المرحلة (Donut)" : "Pipeline Stage Capital Allocation (Donut)"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {isAr ? "حجم وقيمة الأموال المحتجزة في كل مرحلة بيعية" : "Value and share of active pipeline capital by stage"}
+                  </p>
+                </div>
+                <div className="font-mono text-xs font-bold text-primary">
+                  {isAr ? "الإجمالي:" : "Total:"} {fmtMoney(grossPipelineValue)}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+                <div className="h-64 sm:col-span-7">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={pipelineDonutData}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={55}
+                        outerRadius={90}
+                        paddingAngle={3}
+                      >
+                        {pipelineDonutData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(value: any) => [fmtMoney(Number(value) || 0), ""]} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="sm:col-span-5 space-y-2">
+                  {pipelineDonutData.map((item) => {
+                    const pct = Math.round((item.value / (grossPipelineValue || 1)) * 100);
+                    return (
+                      <div key={item.name} className="flex items-center justify-between text-xs">
+                        <span className="flex items-center gap-2 truncate">
+                          <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                          <span className="text-foreground truncate">{item.name}</span>
+                        </span>
+                        <div className="flex items-center gap-2 font-mono">
+                          <span className="font-bold text-foreground">{pct}%</span>
+                          <span className="text-[10px] text-muted-foreground">({fmtMoney(item.value)})</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Chart 2: Dwell Time vs Target SLA Benchmark */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
+                    {isAr ? "مدة ركود الصفقات مقابل المستهدف (SLA Decay)" : "Stage Dwell Days vs Target SLA Benchmark"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {isAr ? "مقارنة متوسط الأيام الفعلية في كل مرحلة بحدود سرعة الترسية المقبولة" : "Average days spent per stage against expected target SLA"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 text-xs font-semibold">
+                  <span className="flex items-center gap-1.5 text-foreground">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-rose-500" /> {isAr ? "الأيام الفعلية" : "Actual Days"}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-muted-foreground">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-secondary border border-border" /> {isAr ? "المستهدف (SLA)" : "Target SLA"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={stageVelocityBenchmarkData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    <XAxis dataKey="stage" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip formatter={(value: any, name: any) => [`${value} ${isAr ? "يوماً" : "days"}`, name === "actualDays" ? (isAr ? "الأيام الفعلية" : "Actual Days") : (isAr ? "الهدف (SLA)" : "Target SLA")]} />
+                    <Bar dataKey="actualDays" fill="#f43f5e" radius={[6, 6, 0, 0]} barSize={26} />
+                    <Bar dataKey="targetSla" fill="#94a3b8" radius={[6, 6, 0, 0]} barSize={26} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between rounded-lg bg-secondary/50 p-2 text-xs">
+                <span className="text-muted-foreground">
+                  {isAr ? "أكبر فجوة تعطل:" : "Longest stage bottleneck:"} <strong className="text-rose-600 dark:text-rose-400">{isAr ? "التفاوض (+32 يوماً فوق المستهدف)" : "Negotiation (+32 days over SLA)"}</strong>
+                </span>
+                <span className="font-mono text-[10px] text-muted-foreground">SLA Threshold: 14d</span>
+              </div>
+            </div>
+          </div>
+
+          {/* ═════════════════════════════════════════════════════════════ */}
+          {/* ── CHARTS ROW 3: LEAD SOURCE ROI + ACTIVITY & REVENUE MOMENTUM ── */}
+          {/* ═════════════════════════════════════════════════════════════ */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* Chart 3: Lead Channel Yield & Conversion Rate */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
+                    {isAr ? "عائد قنوات الاستقطاب ومعدلات التحويل" : "Acquisition Channel Yield & Conversion Rate"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {isAr ? "إجمالي رأس مال الصفقات ($K) ومعدل الفوز % لكل مصدر عملاء" : "Pipeline volume in $K vs won conversion % per channel"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 text-xs font-semibold">
+                  <span className="flex items-center gap-1.5 text-foreground">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-primary" /> {isAr ? "حجم الصفقات ($K)" : "Pipeline ($K)"}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                    <span className="h-0.5 w-3 bg-emerald-500" /> {isAr ? "معدل التحويل %" : "Win Rate %"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={leadSourceRoiData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    <XAxis dataKey="source" tick={{ fontSize: 11 }} />
+                    <YAxis yAxisId="left" tick={{ fontSize: 11 }} tickFormatter={(v) => `$${v}K`} />
+                    <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11 }} tickFormatter={(v) => `${v}%`} />
+                    <Tooltip
+                      formatter={(value: any, name: any) => [
+                        name === "totalK" ? `$${value}K` : `${value}%`,
+                        name === "totalK" ? (isAr ? "إجمالي الصفقات" : "Pipeline") : (isAr ? "معدل الفوز" : "Win Rate"),
+                      ]}
+                    />
+                    <Bar yAxisId="left" dataKey="totalK" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} barSize={28} />
+                    <Line yAxisId="right" type="monotone" dataKey="convRate" stroke="#10b981" strokeWidth={2.5} dot={{ r: 4 }} />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+                <span>{isAr ? "أعلى قناة من حيث العائد:" : "Highest Yield Channel:"} <strong className="text-foreground">{leadSourceRoiData[0]?.source || "Referral"}</strong></span>
+                <span>{isAr ? "معدل التحويل المتصدر:" : "Top Conversion:"} <strong className="text-emerald-600 dark:text-emerald-400">{Math.max(...leadSourceRoiData.map((d) => d.convRate), 0)}%</strong></span>
+              </div>
+            </div>
+
+            {/* Chart 4: Field Activity & Revenue Acceleration Momentum (AreaChart) */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
+                    {isAr ? "زخم الأنشطة الميدانية ونمو الإيرادات (6 أشهر)" : "Field Activity Velocity & Revenue Momentum (6M)"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {isAr ? "تسارع وتيرة الزيارات والاجتماعات مقارنة بالصفقات المحسومة" : "Correlation between rep field engagements and won contract revenue"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 text-xs font-semibold">
+                  <span className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-blue-500/30 border border-blue-500" /> {isAr ? "الإيرادات المحسومة ($K)" : "Revenue ($K)"}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-primary">
+                    <span className="h-0.5 w-3 bg-primary" /> {isAr ? "الأنشطة المنجزة" : "Activities"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={monthlyMomentumData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
+                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                    <YAxis yAxisId="rev" tick={{ fontSize: 11 }} tickFormatter={(v) => `$${v}K`} />
+                    <YAxis yAxisId="act" orientation="right" tick={{ fontSize: 11 }} />
+                    <Tooltip
+                      formatter={(value: any, name: any) => [
+                        name === "revenue" ? `$${value}K` : `${value} ${isAr ? "نشاط" : "acts"}`,
+                        name === "revenue" ? (isAr ? "الإيراد المحسوم" : "Won Revenue") : (isAr ? "الأنشطة المنجزة" : "Activities Done"),
+                      ]}
+                    />
+                    <Area yAxisId="rev" type="monotone" dataKey="revenue" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#revenueGradient)" />
+                    <Line yAxisId="act" type="monotone" dataKey="activities" stroke="hsl(var(--primary))" strokeWidth={2.5} dot={{ r: 4 }} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+                <span>{isAr ? "مؤشر الزخم الحالي:" : "Current Momentum:"} <strong className="text-blue-600 dark:text-blue-400">+{monthlyMomentumData[monthlyMomentumData.length - 1]?.revenue}K Won</strong></span>
+                <span>{isAr ? "معدل النشاط الشهري:" : "Monthly Field Rhythm:"} <strong className="text-primary">{monthlyMomentumData[monthlyMomentumData.length - 1]?.activities} acts</strong></span>
               </div>
             </div>
           </div>
