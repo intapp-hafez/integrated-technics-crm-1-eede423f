@@ -75,15 +75,20 @@ function ManagerDashboard() {
         const nameLower = (e.name || "").trim().toLowerCase();
         const emailLower = (e.email || "").trim().toLowerCase();
         const roleLower = (e.role || "").trim().toLowerCase();
-        if (
-          roleLower.includes("manager") ||
+        const isManagementRole =
+          roleLower.includes("sales manager") ||
+          roleLower.includes("general manager") ||
+          roleLower.includes("project manager") ||
+          roleLower.includes("operations manager") ||
+          roleLower.includes("branch manager") ||
+          roleLower === "manager" ||
           roleLower.includes("admin") ||
           roleLower.includes("director") ||
           roleLower.includes("head") ||
           roleLower.includes("ceo") ||
           nameLower === "admin" ||
-          nameLower.includes("admin")
-        ) {
+          nameLower.includes("admin");
+        if (isManagementRole) {
           return false;
         }
         const u = users?.find(

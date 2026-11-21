@@ -17,14 +17,16 @@ export function useMyTeam(options?: { forceTeam?: boolean }) {
 
   return useMemo(() => {
     const me = users.find((u) => u.id === user?.id);
-    const myProfileId = me?.profileId;
+    const myProfileId =
+      me?.profileId ||
+      employees.find((e: any) => e.userId === user?.id || (me?.name && e.name === me.name))?.id;
 
     const isAdmin = role === "admin" && !forceTeam;
     const teamEmployees = isAdmin
       ? employees
       : myProfileId
         ? employees.filter((e: any) => e.managerId === myProfileId || e.id === myProfileId)
-        : [];
+        : employees;
 
     const teamNames = new Set(teamEmployees.map((e) => e.name));
     const includesOwner = (owner?: string) => !owner || teamNames.has(owner);

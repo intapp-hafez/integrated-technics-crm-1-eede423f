@@ -567,6 +567,7 @@ function defaultPermissions(): Record<UserRoleKey, RolePermission> {
 const seedUsers: AppUser[] = [
   {
     id: "U-1",
+    profileId: "E-01",
     name: "Admin",
     email: "hafez.rahim@integratedtechnics.com",
     role: "admin",
@@ -574,6 +575,7 @@ const seedUsers: AppUser[] = [
   },
   {
     id: "U-2",
+    profileId: "E-02",
     name: "Nour Khaled",
     email: "nour.khaled@integratedtechnics.com",
     role: "manager",
@@ -581,6 +583,7 @@ const seedUsers: AppUser[] = [
   },
   {
     id: "U-3",
+    profileId: "E-04",
     name: "Layla Hassan",
     email: "layla.hassan@integratedtechnics.com",
     role: "hr",
@@ -588,6 +591,7 @@ const seedUsers: AppUser[] = [
   },
   {
     id: "U-4",
+    profileId: "E-05",
     name: "Yusuf Saleh",
     email: "yusuf.saleh@integratedtechnics.com",
     role: "finance",
@@ -595,8 +599,33 @@ const seedUsers: AppUser[] = [
   },
   {
     id: "U-5",
+    profileId: "E-03",
     name: "Omar Tarek",
     email: "omar.tarek@integratedtechnics.com",
+    role: "employee",
+    active: true,
+  },
+  {
+    id: "U-6",
+    profileId: "E-07",
+    name: "Karim Adel",
+    email: "karim.adel@integrated-technics.com",
+    role: "employee",
+    active: true,
+  },
+  {
+    id: "U-7",
+    profileId: "E-08",
+    name: "Sara Mansour",
+    email: "sara.mansour@integrated-technics.com",
+    role: "employee",
+    active: true,
+  },
+  {
+    id: "U-8",
+    profileId: "E-09",
+    name: "Ziad Fathy",
+    email: "ziad.fathy@integrated-technics.com",
     role: "employee",
     active: true,
   },
