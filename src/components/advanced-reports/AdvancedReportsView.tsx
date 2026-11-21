@@ -43,6 +43,11 @@ import {
   Radio,
   ArrowRightLeft,
   ShieldAlert,
+  Search,
+  PhoneOff,
+  Copy,
+  ExternalLink,
+  X,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -79,6 +84,8 @@ export function AdvancedReportsView({ panel }: Props) {
   const [period, setPeriod] = useState<PeriodKey>("q4");
   const [executedDecisions, setExecutedDecisions] = useState<Record<string, boolean>>({});
   const [showBriefModal, setShowBriefModal] = useState<boolean>(false);
+  const [selectedAuditCard, setSelectedAuditCard] = useState<"duplicates" | "close_dates" | "missing_phones" | null>("duplicates");
+  const [auditSearchQuery, setAuditSearchQuery] = useState<string>("");
 
   // ─────────────────────────────────────────────────────────────
   // ACCOUNT STATUS VALIDATION (EXCLUDE INACTIVE OWNERS / RESPONSIBLE PERSONS)
@@ -554,33 +561,54 @@ export function AdvancedReportsView({ panel }: Props) {
   // 3. DATA QUALITY AUDIT & REVENUE LEAKAGE COMPUTATIONS
   // ─────────────────────────────────────────────────────────────
   const auditResults = useMemo(() => {
-    let duplicateClusters = 0;
-    let missingCloseDates = 0;
-    let missingPhones = 0;
+    const phoneMap = new Map<string, typeof periodLeads>();
+    const missingPhoneList: typeof periodLeads = [];
+    const missingCloseDateList: typeof periodLeads = [];
 
-    const phoneSet = new Set<string>();
     periodLeads.forEach((l) => {
-      if (l.phone) {
-        const p = l.phone.replace(/\D/g, "");
-        if (p.length >= 8) {
-          if (phoneSet.has(p)) duplicateClusters++;
-          else phoneSet.add(p);
-        }
+      // Exclude leads whose owner is an inactive account
+      if (l.owner && !isAccountActive(l.owner)) return;
+
+      if (!l.phone || !l.phone.trim()) {
+        missingPhoneList.push(l);
       } else {
-        missingPhones++;
+        const cleanPhone = l.phone.replace(/\D/g, "");
+        if (cleanPhone.length >= 8) {
+          const arr = phoneMap.get(cleanPhone) || [];
+          arr.push(l);
+          phoneMap.set(cleanPhone, arr);
+        }
       }
 
-      if (!l.expectedCloseDate && !["won", "lost", "archived"].includes(l.status)) {
-        missingCloseDates++;
+      if (!l.expectedCloseDate && !["won", "lost", "archived"].includes((l.status || "").toLowerCase().trim())) {
+        missingCloseDateList.push(l);
       }
     });
+
+    const duplicateLeadsFlat: Array<typeof periodLeads[0] & { duplicatePhone: string; clusterCount: number }> = [];
+
+    phoneMap.forEach((leadsInCluster, phone) => {
+      if (leadsInCluster.length > 1) {
+        leadsInCluster.forEach((lead) => {
+          duplicateLeadsFlat.push({
+            ...lead,
+            duplicatePhone: phone,
+            clusterCount: leadsInCluster.length,
+          });
+        });
+      }
+    });
+
+    const duplicateClusters = duplicateLeadsFlat.length;
+    const missingCloseDates = missingCloseDateList.length;
+    const missingPhones = missingPhoneList.length;
 
     const staleDeals = stagnantLeads.filter((d) => d.agingDays >= 14);
     const staleDealsCount = staleDeals.length;
     const staleDealsValue = staleDeals.reduce((sum, d) => sum + d.value, 0);
 
     let score = 100;
-    score -= duplicateClusters * 3;
+    score -= Math.round(duplicateClusters * 1.5);
     score -= missingCloseDates * 2;
     score -= staleDealsCount * 1;
     score = Math.max(10, Math.min(100, score));
@@ -588,13 +616,83 @@ export function AdvancedReportsView({ panel }: Props) {
     return {
       score,
       duplicateClusters,
+      duplicateLeads: duplicateLeadsFlat,
       missingCloseDates,
+      missingCloseDateLeads: missingCloseDateList,
       missingPhones,
+      missingPhoneLeads: missingPhoneList,
       staleDealsCount,
       staleDealsValue,
       totalAudited: periodLeads.length,
     };
-  }, [periodLeads, stagnantLeads]);
+  }, [periodLeads, stagnantLeads, isAccountActive]);
+
+  // Selected Audit Category Active Drill-Down List
+  const activeAuditList = useMemo(() => {
+    if (!selectedAuditCard) return [];
+    let list: Array<{
+      id: string;
+      company: string;
+      contact?: string;
+      owner?: string;
+      stage: string;
+      value: number;
+      issueText: string;
+      issueBadgeColor: string;
+      phone?: string;
+    }> = [];
+
+    if (selectedAuditCard === "duplicates") {
+      list = auditResults.duplicateLeads.map((l) => ({
+        id: l.id,
+        company: l.company || l.contact || `Lead #${l.id}`,
+        contact: l.contact,
+        owner: l.owner,
+        stage: l.status,
+        value: Number(l.value) || 0,
+        issueText: `${isAr ? "رقم مكرر:" : "Duplicate Phone:"} ${l.phone || l.duplicatePhone} (${l.clusterCount} ${isAr ? "سجلات" : "leads"})`,
+        issueBadgeColor: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20",
+        phone: l.phone || l.duplicatePhone,
+      }));
+    } else if (selectedAuditCard === "close_dates") {
+      list = auditResults.missingCloseDateLeads.map((l) => ({
+        id: l.id,
+        company: l.company || l.contact || `Lead #${l.id}`,
+        contact: l.contact,
+        owner: l.owner,
+        stage: l.status,
+        value: Number(l.value) || 0,
+        issueText: isAr ? "تاريخ الإغلاق غير محدد" : "Expected close date missing",
+        issueBadgeColor: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+        phone: l.phone,
+      }));
+    } else if (selectedAuditCard === "missing_phones") {
+      list = auditResults.missingPhoneLeads.map((l) => ({
+        id: l.id,
+        company: l.company || l.contact || `Lead #${l.id}`,
+        contact: l.contact,
+        owner: l.owner,
+        stage: l.status,
+        value: Number(l.value) || 0,
+        issueText: isAr ? "لا يوجد رقم هاتف مسجل" : "No phone number on record",
+        issueBadgeColor: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
+        phone: undefined,
+      }));
+    }
+
+    if (auditSearchQuery.trim()) {
+      const q = auditSearchQuery.trim().toLowerCase();
+      list = list.filter(
+        (item) =>
+          item.company.toLowerCase().includes(q) ||
+          (item.contact && item.contact.toLowerCase().includes(q)) ||
+          (item.owner && item.owner.toLowerCase().includes(q)) ||
+          (item.phone && item.phone.toLowerCase().includes(q)),
+      );
+    }
+
+    return list;
+  }, [selectedAuditCard, auditResults, auditSearchQuery, isAr]);
 
   // ─────────────────────────────────────────────────────────────
   // 4. PRESCRIPTIVE DECISION CARDS (6-QUESTION FRAMEWORK)
@@ -1303,6 +1401,217 @@ export function AdvancedReportsView({ panel }: Props) {
             </div>
           </div>
 
+
+
+          {/* ═════════════════════════════════════════════════════════════ */}
+          {/* ── CHARTS ROW 2: STAGE CAPITAL DONUT + STAGE VELOCITY SLA DECAY ── */}
+          {/* ═════════════════════════════════════════════════════════════ */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* Chart 1: Donut Breakdown of Pipeline Value by Stage */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
+                    {isAr ? "توزيع رأس مال خط الصفقات حسب المرحلة (Donut)" : "Pipeline Stage Capital Allocation (Donut)"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {isAr ? "حجم وقيمة الأموال المحتجزة في كل مرحلة بيعية" : "Value and share of active pipeline capital by stage"}
+                  </p>
+                </div>
+                <div className="font-mono text-xs font-bold text-primary">
+                  {isAr ? "الإجمالي:" : "Total:"} {fmtMoney(grossPipelineValue)}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+                <div className="h-64 sm:col-span-7">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={pipelineDonutData}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={55}
+                        outerRadius={90}
+                        paddingAngle={3}
+                      >
+                        {pipelineDonutData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(value: any) => [fmtMoney(Number(value) || 0), ""]} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="sm:col-span-5 space-y-2">
+                  {pipelineDonutData.map((item) => {
+                    const pct = Math.round((item.value / (grossPipelineValue || 1)) * 100);
+                    return (
+                      <div key={item.name} className="flex items-center justify-between text-xs">
+                        <span className="flex items-center gap-2 truncate">
+                          <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                          <span className="text-foreground truncate">{item.name}</span>
+                        </span>
+                        <div className="flex items-center gap-2 font-mono">
+                          <span className="font-bold text-foreground">{pct}%</span>
+                          <span className="text-[10px] text-muted-foreground">({fmtMoney(item.value)})</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Chart 2: Dwell Time vs Target SLA Benchmark */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
+                    {isAr ? "مدة ركود الصفقات مقابل المستهدف (SLA Decay)" : "Stage Dwell Days vs Target SLA Benchmark"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {isAr ? "مقارنة متوسط الأيام الفعلية في كل مرحلة بحدود سرعة الترسية المقبولة" : "Average days spent per stage against expected target SLA"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 text-xs font-semibold">
+                  <span className="flex items-center gap-1.5 text-foreground">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-rose-500" /> {isAr ? "الأيام الفعلية" : "Actual Days"}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-muted-foreground">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-secondary border border-border" /> {isAr ? "المستهدف (SLA)" : "Target SLA"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={stageVelocityBenchmarkData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    <XAxis dataKey="stage" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip formatter={(value: any, name: any) => [`${value} ${isAr ? "يوماً" : "days"}`, name === "actualDays" ? (isAr ? "الأيام الفعلية" : "Actual Days") : (isAr ? "الهدف (SLA)" : "Target SLA")]} />
+                    <Bar dataKey="actualDays" fill="#f43f5e" radius={[6, 6, 0, 0]} barSize={26} />
+                    <Bar dataKey="targetSla" fill="#94a3b8" radius={[6, 6, 0, 0]} barSize={26} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between rounded-lg bg-secondary/50 p-2 text-xs">
+                <span className="text-muted-foreground">
+                  {isAr ? "أكبر فجوة تعطل:" : "Longest stage bottleneck:"} <strong className="text-rose-600 dark:text-rose-400">{isAr ? "التفاوض (+32 يوماً فوق المستهدف)" : "Negotiation (+32 days over SLA)"}</strong>
+                </span>
+                <span className="font-mono text-[10px] text-muted-foreground">SLA Threshold: 14d</span>
+              </div>
+            </div>
+          </div>
+
+          {/* ═════════════════════════════════════════════════════════════ */}
+          {/* ── CHARTS ROW 3: LEAD SOURCE ROI + ACTIVITY & REVENUE MOMENTUM ── */}
+          {/* ═════════════════════════════════════════════════════════════ */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* Chart 3: Lead Channel Yield & Conversion Rate */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
+                    {isAr ? "عائد قنوات الاستقطاب ومعدلات التحويل" : "Acquisition Channel Yield & Conversion Rate"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {isAr ? "إجمالي رأس مال الصفقات ($K) ومعدل الفوز % لكل مصدر عملاء" : "Pipeline volume in $K vs won conversion % per channel"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 text-xs font-semibold">
+                  <span className="flex items-center gap-1.5 text-foreground">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-primary" /> {isAr ? "حجم الصفقات ($K)" : "Pipeline ($K)"}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                    <span className="h-0.5 w-3 bg-emerald-500" /> {isAr ? "معدل التحويل %" : "Win Rate %"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={leadSourceRoiData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    <XAxis dataKey="source" tick={{ fontSize: 11 }} />
+                    <YAxis yAxisId="left" tick={{ fontSize: 11 }} tickFormatter={(v) => `$${v}K`} />
+                    <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11 }} tickFormatter={(v) => `${v}%`} />
+                    <Tooltip
+                      formatter={(value: any, name: any) => [
+                        name === "totalK" ? `$${value}K` : `${value}%`,
+                        name === "totalK" ? (isAr ? "إجمالي الصفقات" : "Pipeline") : (isAr ? "معدل الفوز" : "Win Rate"),
+                      ]}
+                    />
+                    <Bar yAxisId="left" dataKey="totalK" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} barSize={28} />
+                    <Line yAxisId="right" type="monotone" dataKey="convRate" stroke="#10b981" strokeWidth={2.5} dot={{ r: 4 }} />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+                <span>{isAr ? "أعلى قناة من حيث العائد:" : "Highest Yield Channel:"} <strong className="text-foreground">{leadSourceRoiData[0]?.source || "Referral"}</strong></span>
+                <span>{isAr ? "معدل التحويل المتصدر:" : "Top Conversion:"} <strong className="text-emerald-600 dark:text-emerald-400">{Math.max(...leadSourceRoiData.map((d) => d.convRate), 0)}%</strong></span>
+              </div>
+            </div>
+
+            {/* Chart 4: Field Activity & Revenue Acceleration Momentum (AreaChart) */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
+                    {isAr ? "زخم الأنشطة الميدانية ونمو الإيرادات (6 أشهر)" : "Field Activity Velocity & Revenue Momentum (6M)"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {isAr ? "تسارع وتيرة الزيارات والاجتماعات مقارنة بالصفقات المحسومة" : "Correlation between rep field engagements and won contract revenue"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 text-xs font-semibold">
+                  <span className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-blue-500/30 border border-blue-500" /> {isAr ? "الإيرادات المحسومة ($K)" : "Revenue ($K)"}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-primary">
+                    <span className="h-0.5 w-3 bg-primary" /> {isAr ? "الأنشطة المنجزة" : "Activities"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={monthlyMomentumData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
+                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                    <YAxis yAxisId="rev" tick={{ fontSize: 11 }} tickFormatter={(v) => `$${v}K`} />
+                    <YAxis yAxisId="act" orientation="right" tick={{ fontSize: 11 }} />
+                    <Tooltip
+                      formatter={(value: any, name: any) => [
+                        name === "revenue" ? `$${value}K` : `${value} ${isAr ? "نشاط" : "acts"}`,
+                        name === "revenue" ? (isAr ? "الإيراد المحسوم" : "Won Revenue") : (isAr ? "الأنشطة المنجزة" : "Activities Done"),
+                      ]}
+                    />
+                    <Area yAxisId="rev" type="monotone" dataKey="revenue" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#revenueGradient)" />
+                    <Line yAxisId="act" type="monotone" dataKey="activities" stroke="hsl(var(--primary))" strokeWidth={2.5} dot={{ r: 4 }} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+                <span>{isAr ? "مؤشر الزخم الحالي:" : "Current Momentum:"} <strong className="text-blue-600 dark:text-blue-400">+{monthlyMomentumData[monthlyMomentumData.length - 1]?.revenue}K Won</strong></span>
+                <span>{isAr ? "معدل النشاط الشهري:" : "Monthly Field Rhythm:"} <strong className="text-primary">{monthlyMomentumData[monthlyMomentumData.length - 1]?.activities} acts</strong></span>
+              </div>
+            </div>
+          </div>
+
           {/* ═════════════════════════════════════════════════════════════ */}
           {/* ── DIAGRAM: STRATEGIC OPPORTUNITY & RISK 2x2 QUADRANT RADAR ── */}
           {/* ═════════════════════════════════════════════════════════════ */}
@@ -1531,215 +1840,6 @@ export function AdvancedReportsView({ panel }: Props) {
                     ? "التوجيه الإداري: إرسال فواتير سريعة وعروض قياسية معتمدة مسبقاً لتحقيق سرعة دوران رأس المال."
                     : "Prescribed Action: Deploy pre-approved standard quotations and quick invoicing to maximize deal velocity."}
                 </div>
-              </div>
-            </div>
-          </div>
-
-          {/* ═════════════════════════════════════════════════════════════ */}
-          {/* ── CHARTS ROW 2: STAGE CAPITAL DONUT + STAGE VELOCITY SLA DECAY ── */}
-          {/* ═════════════════════════════════════════════════════════════ */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            {/* Chart 1: Donut Breakdown of Pipeline Value by Stage */}
-            <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
-                    {isAr ? "توزيع رأس مال خط الصفقات حسب المرحلة (Donut)" : "Pipeline Stage Capital Allocation (Donut)"}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    {isAr ? "حجم وقيمة الأموال المحتجزة في كل مرحلة بيعية" : "Value and share of active pipeline capital by stage"}
-                  </p>
-                </div>
-                <div className="font-mono text-xs font-bold text-primary">
-                  {isAr ? "الإجمالي:" : "Total:"} {fmtMoney(grossPipelineValue)}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
-                <div className="h-64 sm:col-span-7">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={pipelineDonutData}
-                        dataKey="value"
-                        nameKey="name"
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={55}
-                        outerRadius={90}
-                        paddingAngle={3}
-                      >
-                        {pipelineDonutData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip formatter={(value: any) => [fmtMoney(Number(value) || 0), ""]} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-
-                <div className="sm:col-span-5 space-y-2">
-                  {pipelineDonutData.map((item) => {
-                    const pct = Math.round((item.value / (grossPipelineValue || 1)) * 100);
-                    return (
-                      <div key={item.name} className="flex items-center justify-between text-xs">
-                        <span className="flex items-center gap-2 truncate">
-                          <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                          <span className="text-foreground truncate">{item.name}</span>
-                        </span>
-                        <div className="flex items-center gap-2 font-mono">
-                          <span className="font-bold text-foreground">{pct}%</span>
-                          <span className="text-[10px] text-muted-foreground">({fmtMoney(item.value)})</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* Chart 2: Dwell Time vs Target SLA Benchmark */}
-            <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
-                    {isAr ? "مدة ركود الصفقات مقابل المستهدف (SLA Decay)" : "Stage Dwell Days vs Target SLA Benchmark"}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    {isAr ? "مقارنة متوسط الأيام الفعلية في كل مرحلة بحدود سرعة الترسية المقبولة" : "Average days spent per stage against expected target SLA"}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3 text-xs font-semibold">
-                  <span className="flex items-center gap-1.5 text-foreground">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-rose-500" /> {isAr ? "الأيام الفعلية" : "Actual Days"}
-                  </span>
-                  <span className="flex items-center gap-1.5 text-muted-foreground">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-secondary border border-border" /> {isAr ? "المستهدف (SLA)" : "Target SLA"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={stageVelocityBenchmarkData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
-                    <XAxis dataKey="stage" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip formatter={(value: any, name: any) => [`${value} ${isAr ? "يوماً" : "days"}`, name === "actualDays" ? (isAr ? "الأيام الفعلية" : "Actual Days") : (isAr ? "الهدف (SLA)" : "Target SLA")]} />
-                    <Bar dataKey="actualDays" fill="#f43f5e" radius={[6, 6, 0, 0]} barSize={26} />
-                    <Bar dataKey="targetSla" fill="#94a3b8" radius={[6, 6, 0, 0]} barSize={26} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-
-              <div className="mt-3 flex items-center justify-between rounded-lg bg-secondary/50 p-2 text-xs">
-                <span className="text-muted-foreground">
-                  {isAr ? "أكبر فجوة تعطل:" : "Longest stage bottleneck:"} <strong className="text-rose-600 dark:text-rose-400">{isAr ? "التفاوض (+32 يوماً فوق المستهدف)" : "Negotiation (+32 days over SLA)"}</strong>
-                </span>
-                <span className="font-mono text-[10px] text-muted-foreground">SLA Threshold: 14d</span>
-              </div>
-            </div>
-          </div>
-
-          {/* ═════════════════════════════════════════════════════════════ */}
-          {/* ── CHARTS ROW 3: LEAD SOURCE ROI + ACTIVITY & REVENUE MOMENTUM ── */}
-          {/* ═════════════════════════════════════════════════════════════ */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            {/* Chart 3: Lead Channel Yield & Conversion Rate */}
-            <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
-                    {isAr ? "عائد قنوات الاستقطاب ومعدلات التحويل" : "Acquisition Channel Yield & Conversion Rate"}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    {isAr ? "إجمالي رأس مال الصفقات ($K) ومعدل الفوز % لكل مصدر عملاء" : "Pipeline volume in $K vs won conversion % per channel"}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3 text-xs font-semibold">
-                  <span className="flex items-center gap-1.5 text-foreground">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-primary" /> {isAr ? "حجم الصفقات ($K)" : "Pipeline ($K)"}
-                  </span>
-                  <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-                    <span className="h-0.5 w-3 bg-emerald-500" /> {isAr ? "معدل التحويل %" : "Win Rate %"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={leadSourceRoiData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
-                    <XAxis dataKey="source" tick={{ fontSize: 11 }} />
-                    <YAxis yAxisId="left" tick={{ fontSize: 11 }} tickFormatter={(v) => `$${v}K`} />
-                    <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11 }} tickFormatter={(v) => `${v}%`} />
-                    <Tooltip
-                      formatter={(value: any, name: any) => [
-                        name === "totalK" ? `$${value}K` : `${value}%`,
-                        name === "totalK" ? (isAr ? "إجمالي الصفقات" : "Pipeline") : (isAr ? "معدل الفوز" : "Win Rate"),
-                      ]}
-                    />
-                    <Bar yAxisId="left" dataKey="totalK" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} barSize={28} />
-                    <Line yAxisId="right" type="monotone" dataKey="convRate" stroke="#10b981" strokeWidth={2.5} dot={{ r: 4 }} />
-                  </ComposedChart>
-                </ResponsiveContainer>
-              </div>
-
-              <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-                <span>{isAr ? "أعلى قناة من حيث العائد:" : "Highest Yield Channel:"} <strong className="text-foreground">{leadSourceRoiData[0]?.source || "Referral"}</strong></span>
-                <span>{isAr ? "معدل التحويل المتصدر:" : "Top Conversion:"} <strong className="text-emerald-600 dark:text-emerald-400">{Math.max(...leadSourceRoiData.map((d) => d.convRate), 0)}%</strong></span>
-              </div>
-            </div>
-
-            {/* Chart 4: Field Activity & Revenue Acceleration Momentum (AreaChart) */}
-            <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
-                    {isAr ? "زخم الأنشطة الميدانية ونمو الإيرادات (6 أشهر)" : "Field Activity Velocity & Revenue Momentum (6M)"}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    {isAr ? "تسارع وتيرة الزيارات والاجتماعات مقارنة بالصفقات المحسومة" : "Correlation between rep field engagements and won contract revenue"}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3 text-xs font-semibold">
-                  <span className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-blue-500/30 border border-blue-500" /> {isAr ? "الإيرادات المحسومة ($K)" : "Revenue ($K)"}
-                  </span>
-                  <span className="flex items-center gap-1.5 text-primary">
-                    <span className="h-0.5 w-3 bg-primary" /> {isAr ? "الأنشطة المنجزة" : "Activities"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={monthlyMomentumData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
-                    <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                    <YAxis yAxisId="rev" tick={{ fontSize: 11 }} tickFormatter={(v) => `$${v}K`} />
-                    <YAxis yAxisId="act" orientation="right" tick={{ fontSize: 11 }} />
-                    <Tooltip
-                      formatter={(value: any, name: any) => [
-                        name === "revenue" ? `$${value}K` : `${value} ${isAr ? "نشاط" : "acts"}`,
-                        name === "revenue" ? (isAr ? "الإيراد المحسوم" : "Won Revenue") : (isAr ? "الأنشطة المنجزة" : "Activities Done"),
-                      ]}
-                    />
-                    <Area yAxisId="rev" type="monotone" dataKey="revenue" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#revenueGradient)" />
-                    <Line yAxisId="act" type="monotone" dataKey="activities" stroke="hsl(var(--primary))" strokeWidth={2.5} dot={{ r: 4 }} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-
-              <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-                <span>{isAr ? "مؤشر الزخم الحالي:" : "Current Momentum:"} <strong className="text-blue-600 dark:text-blue-400">+{monthlyMomentumData[monthlyMomentumData.length - 1]?.revenue}K Won</strong></span>
-                <span>{isAr ? "معدل النشاط الشهري:" : "Monthly Field Rhythm:"} <strong className="text-primary">{monthlyMomentumData[monthlyMomentumData.length - 1]?.activities} acts</strong></span>
               </div>
             </div>
           </div>
@@ -2039,36 +2139,215 @@ export function AdvancedReportsView({ panel }: Props) {
               <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "تقييم عام لنظافة بيانات CRM" : "CRM health compliance grade"}</div>
             </div>
 
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-rose-500">
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-bold">
-                {isAr ? "أرقام هواتف مكررة" : "Duplicate Phone Clusters"}
+            <button
+              type="button"
+              onClick={() => setSelectedAuditCard((prev) => (prev === "duplicates" ? null : "duplicates"))}
+              className={`rounded-2xl border text-start p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-rose-500 transition-all cursor-pointer group ${
+                selectedAuditCard === "duplicates"
+                  ? "border-rose-500 bg-rose-500/10 ring-2 ring-rose-500/30 shadow-md"
+                  : "border-border bg-card hover:border-rose-500/40 hover:shadow-sm"
+              }`}
+            >
+              <div className="flex items-center justify-between text-xs text-muted-foreground uppercase tracking-wider font-bold">
+                <span>{isAr ? "أرقام هواتف مكررة" : "Duplicate Phone Clusters"}</span>
+                <Copy className="h-3.5 w-3.5 text-rose-500" />
               </div>
               <div className="mt-2 font-mono text-3xl font-extrabold text-rose-600 dark:text-rose-400">
                 {auditResults.duplicateClusters}
               </div>
               <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "احتمالية تكرار في العملاء" : "leads sharing identical phones"}</div>
-            </div>
+              <div className="mt-3 flex items-center gap-1 text-[10px] font-bold">
+                {selectedAuditCard === "duplicates" ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-2 py-0.5 text-rose-600 dark:text-rose-400">
+                    <Check className="h-3 w-3" /> {isAr ? "قيد العرض الآن ▼" : "Active Selection ▼"}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-muted-foreground group-hover:text-foreground">
+                    {isAr ? "اضغط لعرض السجلات ←" : "Click to view list →"}
+                  </span>
+                )}
+              </div>
+            </button>
 
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-amber-500">
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-bold">
-                {isAr ? "تواريخ إغلاق مفقودة" : "Missing Expected Close Dates"}
+            <button
+              type="button"
+              onClick={() => setSelectedAuditCard((prev) => (prev === "close_dates" ? null : "close_dates"))}
+              className={`rounded-2xl border text-start p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-amber-500 transition-all cursor-pointer group ${
+                selectedAuditCard === "close_dates"
+                  ? "border-amber-500 bg-amber-500/10 ring-2 ring-amber-500/30 shadow-md"
+                  : "border-border bg-card hover:border-amber-500/40 hover:shadow-sm"
+              }`}
+            >
+              <div className="flex items-center justify-between text-xs text-muted-foreground uppercase tracking-wider font-bold">
+                <span>{isAr ? "تواريخ إغلاق مفقودة" : "Missing Expected Close Dates"}</span>
+                <Calendar className="h-3.5 w-3.5 text-amber-500" />
               </div>
               <div className="mt-2 font-mono text-3xl font-extrabold text-amber-600 dark:text-amber-400">
                 {auditResults.missingCloseDates}
               </div>
               <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "صفقات دون تاريخ متوقع" : "open opportunities with no date"}</div>
-            </div>
+              <div className="mt-3 flex items-center gap-1 text-[10px] font-bold">
+                {selectedAuditCard === "close_dates" ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-amber-600 dark:text-amber-400">
+                    <Check className="h-3 w-3" /> {isAr ? "قيد العرض الآن ▼" : "Active Selection ▼"}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-muted-foreground group-hover:text-foreground">
+                    {isAr ? "اضغط لعرض السجلات ←" : "Click to view list →"}
+                  </span>
+                )}
+              </div>
+            </button>
 
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-blue-500">
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-bold">
-                {isAr ? "أرقام هواتف مفقودة" : "Missing Phone Numbers"}
+            <button
+              type="button"
+              onClick={() => setSelectedAuditCard((prev) => (prev === "missing_phones" ? null : "missing_phones"))}
+              className={`rounded-2xl border text-start p-5 shadow-[var(--shadow-soft)] border-s-4 border-s-blue-500 transition-all cursor-pointer group ${
+                selectedAuditCard === "missing_phones"
+                  ? "border-blue-500 bg-blue-500/10 ring-2 ring-blue-500/30 shadow-md"
+                  : "border-border bg-card hover:border-blue-500/40 hover:shadow-sm"
+              }`}
+            >
+              <div className="flex items-center justify-between text-xs text-muted-foreground uppercase tracking-wider font-bold">
+                <span>{isAr ? "أرقام هواتف مفقودة" : "Missing Phone Numbers"}</span>
+                <PhoneOff className="h-3.5 w-3.5 text-blue-500" />
               </div>
               <div className="mt-2 font-mono text-3xl font-extrabold text-blue-600 dark:text-blue-400">
                 {auditResults.missingPhones}
               </div>
               <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "عملاء بدون رقم هاتف مسجل" : "contacts lacking phone record"}</div>
-            </div>
+              <div className="mt-3 flex items-center gap-1 text-[10px] font-bold">
+                {selectedAuditCard === "missing_phones" ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/20 px-2 py-0.5 text-blue-600 dark:text-blue-400">
+                    <Check className="h-3 w-3" /> {isAr ? "قيد العرض الآن ▼" : "Active Selection ▼"}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-muted-foreground group-hover:text-foreground">
+                    {isAr ? "اضغط لعرض السجلات ←" : "Click to view list →"}
+                  </span>
+                )}
+              </div>
+            </button>
           </div>
+
+          {/* ── INTERACTIVE DRILL-DOWN LIST FOR SELECTED AUDIT CARD ── */}
+          {selectedAuditCard && (
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)] transition-all">
+              {/* Header */}
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    {selectedAuditCard === "duplicates" && <Copy className="h-5 w-5 text-rose-500" />}
+                    {selectedAuditCard === "close_dates" && <Calendar className="h-5 w-5 text-amber-500" />}
+                    {selectedAuditCard === "missing_phones" && <PhoneOff className="h-5 w-5 text-blue-500" />}
+                    <h3 className="font-display text-base font-bold text-foreground">
+                      {selectedAuditCard === "duplicates" && (isAr ? "سجلات أرقام الهواتف المكررة" : "Duplicate Phone Cluster Records")}
+                      {selectedAuditCard === "close_dates" && (isAr ? "صفقات مفتوحة بدون تاريخ إغلاق متوقع" : "Opportunities Missing Expected Close Date")}
+                      {selectedAuditCard === "missing_phones" && (isAr ? "سجلات عملاء بدون أرقام هواتف" : "Records Lacking Phone Numbers")}
+                    </h3>
+                    <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-mono font-bold text-foreground">
+                      {activeAuditList.length} {isAr ? "سجل" : "records"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {selectedAuditCard === "duplicates" && (isAr ? "قائمة العملاء والصفقات التي تشترك في نفس رقم الهاتف وتتطلب دمجاً أو تنقيحاً لتجنب ازدواجية التواصل." : "Leads and opportunities sharing identical contact phone numbers requiring consolidation to prevent redundant sales calls.")}
+                    {selectedAuditCard === "close_dates" && (isAr ? "صفقات نشطة لا تحتوي على موعد إغلاق تعاقدي محدد، مما يؤثر سلباً على دقة توقعات التدفق المالي." : "Active pipeline opportunities missing expected contract award dates, impacting forecast reliability.")}
+                    {selectedAuditCard === "missing_phones" && (isAr ? "جهات اتصال وصفقات لا يتوفر لها رقم هاتف مسجل للتواصل الميداني والمتابعة التجارية." : "Client and prospect profiles lacking a verified direct phone number for sales outreach.")}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="relative">
+                    <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                    <input
+                      type="text"
+                      value={auditSearchQuery}
+                      onChange={(e) => setAuditSearchQuery(e.target.value)}
+                      placeholder={isAr ? "بحث في هذه القائمة..." : "Filter records..."}
+                      className="h-8 w-48 sm:w-64 rounded-xl border border-border bg-secondary/40 ps-8 pe-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAuditCard(null)}
+                    title={isAr ? "إغلاق القائمة" : "Close list"}
+                    className="flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-secondary/50 text-muted-foreground hover:bg-secondary hover:text-foreground transition cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Table */}
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-start">
+                  <thead className="border-b border-border bg-secondary/50 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-3 text-start">{isAr ? "الشركة / العميل" : "Company / Lead"}</th>
+                      <th className="px-4 py-3 text-start">{isAr ? "المسؤول" : "Owner"}</th>
+                      <th className="px-4 py-3 text-start">{isAr ? "المرحلة الحالية" : "Current Stage"}</th>
+                      <th className="px-4 py-3 text-start">{isAr ? "قيمة الصفقة" : "Deal Value"}</th>
+                      <th className="px-4 py-3 text-start">{isAr ? "تفاصيل الخلل" : "Audit Issue"}</th>
+                      <th className="px-4 py-3 text-end">{isAr ? "الإجراء" : "Action"}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border font-medium">
+                    {activeAuditList.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                          {auditSearchQuery.trim()
+                            ? (isAr ? "لا توجد نتائج تطابق معايير البحث" : "No records match search filter")
+                            : (isAr ? "لا توجد أخطاء مسجلة في هذا التصنيف" : "No issues found in this category")}
+                        </td>
+                      </tr>
+                    ) : (
+                      activeAuditList.map((item) => {
+                        const stageObj = settings?.stages?.find((s) => s.key === item.stage);
+                        const stageLabel = isAr ? stageObj?.labelAr || stageObj?.label || item.stage : stageObj?.label || item.stage;
+                        const stageColor = stageObj?.color || "#64748b";
+
+                        return (
+                          <tr key={item.id} className="hover:bg-primary/5 transition">
+                            <td className="px-4 py-3 font-semibold text-foreground">
+                              <div>{item.company}</div>
+                              {item.contact && (
+                                <div className="text-[10px] text-muted-foreground">{item.contact}</div>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-muted-foreground">
+                              {getActiveOwnerDisplay(item.owner)}
+                            </td>
+                            <td className="px-4 py-3 font-bold" style={{ color: stageColor }}>
+                              {stageLabel}
+                            </td>
+                            <td className="px-4 py-3 font-mono font-bold text-foreground">
+                              {fmtMoney(item.value)}
+                            </td>
+                            <td className="px-4 py-3">
+                              <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold ${item.issueBadgeColor}`}>
+                                {item.issueText}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-end">
+                              <a
+                                href={`/admin/leads?q=${encodeURIComponent(item.company || item.id)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-border bg-secondary/50 px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-secondary hover:text-primary transition shadow-2xs"
+                              >
+                                <span>{isAr ? "فتح السجل" : "Open Lead"}</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
