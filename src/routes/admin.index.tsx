@@ -787,6 +787,7 @@ function AdminDashboard() {
           </div>
           <ArrowUpRight className="ms-auto h-4 w-4 text-muted-foreground transition group-hover:text-primary" />
         </Link>
+        {/* Hidden: Quotations & Offers
         <Link
           to="/admin/offers"
           className="group flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-[var(--shadow-soft)] transition hover:bg-amber-100/50 hover:shadow-md dark:border-amber-900/50 dark:bg-amber-950/20"
@@ -800,6 +801,7 @@ function AdminDashboard() {
           </div>
           <ArrowUpRight className="ms-auto h-4 w-4 text-muted-foreground transition group-hover:text-amber-600" />
         </Link>
+        */}
         <Link
           to="/admin/activities"
           className="group flex items-center gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4 shadow-[var(--shadow-soft)] transition hover:bg-sky-100/50 hover:shadow-md dark:border-sky-900/50 dark:bg-sky-950/20"
@@ -846,7 +848,7 @@ function AdminDashboard() {
             accent="info"
           />
         </Link>
-        <Link to="/admin/offers" className="group/kpi block cursor-pointer h-full">
+        <Link to="/admin/pipeline" className="group/kpi block cursor-pointer h-full">
           <KpiCard
             label={t("revenueForecast")}
             value={fmtMoney(kpis.revenueForecast)}
@@ -1172,8 +1174,9 @@ function AdminDashboard() {
         </div>
       </div>
 
-      {/* Quotations overview + Lead source mix */}
-      <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3 animate-in slide-in-from-bottom-4 fade-in duration-500 delay-300 fill-mode-both">
+      {/* Quotations overview (Hidden) + Lead source mix */}
+      <div className="mt-6 grid grid-cols-1 gap-4 animate-in slide-in-from-bottom-4 fade-in duration-500 delay-300 fill-mode-both">
+        {/* Hidden: Quotations & Offers overview
         <div className="lg:col-span-2 rounded-xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
           <div className="flex items-center justify-between">
             <div>
@@ -1212,6 +1215,7 @@ function AdminDashboard() {
             ))}
           </div>
         </div>
+        */}
 
         <div className="rounded-xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
           <h3 className="font-display text-base font-bold text-foreground">{t("leadSources")}</h3>
