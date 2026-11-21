@@ -233,6 +233,20 @@ export function AdvancedReportsView({ panel }: Props) {
     return Number(((wonLeads.length / totalDecided) * 100).toFixed(1));
   }, [wonLeads, lostLeads]);
 
+  // Specific role metrics
+  const negotiationPipeline = useMemo(
+    () =>
+      openLeads
+        .filter((l) => (l.status || "").toLowerCase().includes("negotiat"))
+        .reduce((s, l) => s + (Number(l.value) || 0), 0),
+    [openLeads],
+  );
+
+  const activitiesDoneCount = useMemo(
+    () => periodActivities.filter((a) => a.status === "done").length,
+    [periodActivities],
+  );
+
   const handlePersonaChange = (newPersona: PersonaRole) => {
     setPersona(newPersona);
     const cfg = PERSONA_CONFIG[newPersona];
