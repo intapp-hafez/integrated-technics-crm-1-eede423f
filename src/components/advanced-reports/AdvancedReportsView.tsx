@@ -81,6 +81,66 @@ export function AdvancedReportsView({ panel }: Props) {
   const [showBriefModal, setShowBriefModal] = useState<boolean>(false);
 
   // ─────────────────────────────────────────────────────────────
+  // ACCOUNT STATUS VALIDATION (EXCLUDE INACTIVE OWNERS / RESPONSIBLE PERSONS)
+  // ─────────────────────────────────────────────────────────────
+  const isAccountActive = useMemo(() => {
+    return (nameOrId?: string): boolean => {
+      if (!nameOrId) return false;
+      const clean = nameOrId.trim().toLowerCase();
+      if (
+        clean === "inactive" ||
+        clean === "deactivated" ||
+        clean === "unassigned" ||
+        clean === "-" ||
+        clean === "معطل" ||
+        clean === "غير نشط"
+      ) {
+        return false;
+      }
+
+      // Check users
+      const matchedUser = users?.find(
+        (u) =>
+          u.id.toLowerCase() === clean ||
+          u.profileId?.toLowerCase() === clean ||
+          (u.name && u.name.toLowerCase() === clean) ||
+          (u.email && u.email.toLowerCase() === clean),
+      );
+      if (matchedUser) {
+        if (matchedUser.active === false || (matchedUser as any).status === "inactive") {
+          return false;
+        }
+      }
+
+      // Check employees
+      const matchedEmp = employees?.find(
+        (e) =>
+          e.id.toLowerCase() === clean ||
+          (e as any).userId?.toLowerCase() === clean ||
+          (e.name && e.name.toLowerCase() === clean) ||
+          (e.email && e.email.toLowerCase() === clean),
+      );
+      if (matchedEmp) {
+        if ((matchedEmp as any).active === false || (matchedEmp as any).status === "inactive") {
+          return false;
+        }
+      }
+
+      return true;
+    };
+  }, [users, employees]);
+
+  const getActiveOwnerDisplay = (ownerName?: string): string => {
+    if (!ownerName || ownerName === "-" || ownerName.toLowerCase() === "unassigned") {
+      return isAr ? "غير معين" : "Unassigned";
+    }
+    if (!isAccountActive(ownerName)) {
+      return isAr ? "غير معين (حساب غير نشط)" : "Unassigned (Inactive Account)";
+    }
+    return ownerName;
+  };
+
+  // ─────────────────────────────────────────────────────────────
   // 1. DATA FILTERING BY PERIOD
   // ─────────────────────────────────────────────────────────────
   const periodLeads = useMemo(() => {
@@ -501,8 +561,8 @@ export function AdvancedReportsView({ panel }: Props) {
           ? "ركود صفقة رئيسية في مرحلة التفاوض: المقر الرئيسي لشركة أوربن لينز"
           : "Deal Stagnation in Final Negotiation: Urbnlanes Headquarters",
         dealValue: 480000,
-        owner: isAr ? "محمد حسني" : "Mohamed Hosny",
-        roleOwner: isAr ? "مدير مبيعات أول" : "Sales Director",
+        owner: getActiveOwnerDisplay(isAr ? "كريم عادل" : "Karim Adel"),
+        roleOwner: isAr ? "مندوب مبيعات أول" : "Senior Sales Representative",
         q1: isAr
           ? "الصفقة معلقة في مرحلة التفاوض منذ أكثر من 45 يوماً دون رد نهائي من العميل."
           : "Opportunity has been stalled in Negotiation for >45 days with zero customer confirmations.",
@@ -515,7 +575,7 @@ export function AdvancedReportsView({ panel }: Props) {
         q4: isAr
           ? "عقد اجتماع تنفيذي برعاية الإدارة العليا وتقديم خطاب الضمان المعتمد لإغلاق التعاقد خلال 7 أيام."
           : "Schedule executive sponsor briefing with CEO and provide authorized warranty letter for fast-close in 7 days.",
-        q5: isAr ? "الرئيس التنفيذي ومدير المبيعات" : "CEO & Sales Director",
+        q5: getActiveOwnerDisplay(isAr ? "كريم عادل وإدارة المبيعات" : "Karim Adel & Sales Director"),
         q6: isAr ? "توقيع العقد واستلام الدفعة المقدمة بنهاية الأسبوع القادم" : "Signed agreement and advance payment received by next week",
       },
       {
@@ -526,8 +586,8 @@ export function AdvancedReportsView({ panel }: Props) {
           ? "تآكل هامش الربح في مشروع مركز الفطيم اللوجستي"
           : "Margin Erosion Risk: Al Futtaim Logistics Hub Expansion",
         dealValue: 320000,
-        owner: isAr ? "فريق ما قبل البيع" : "Presales Engineering",
-        roleOwner: isAr ? "هندسة ما قبل البيع" : "Presales Lead",
+        owner: getActiveOwnerDisplay(isAr ? "عمر طارق" : "Omar Tarek"),
+        roleOwner: isAr ? "مهندس حلول تقنية" : "Solutions Engineer",
         q1: isAr
           ? "تم تقديم 3 مراجعات فنية لجدول الكميات (BOQ) دون تعديل السعر النهائي."
           : "3 separate engineering revisions submitted to customer without commercial price adjustment.",
@@ -540,7 +600,7 @@ export function AdvancedReportsView({ panel }: Props) {
         q4: isAr
           ? "تجميد النطاق الهندسي الحالي وإصدار ملحق مالي يعكس البنود المستحدثة قبل الترسية."
           : "Freeze engineering scope and issue formal commercial addendum reflecting new items prior to contract.",
-        q5: isAr ? "مدير ما قبل البيع والمالية" : "Presales Manager & Finance",
+        q5: getActiveOwnerDisplay(isAr ? "عمر طارق وإدارة المالية" : "Omar Tarek & Finance Controller"),
         q6: isAr ? "اعتماد جدول الكميات المعدل بهامش ربح لا يقل عن 22%" : "Approved revised BOQ retaining at least 22% gross margin",
       },
       {
@@ -551,8 +611,8 @@ export function AdvancedReportsView({ panel }: Props) {
           ? "فرصة إغلاق وشيك: مستشفى العاصمة الطبية (المرحلة 2)"
           : "Fast-Close Opportunity: Capital Medical City (Phase 2)",
         dealValue: 750000,
-        owner: isAr ? "أحمد علي" : "Ahmed Ali",
-        roleOwner: isAr ? "أخصائي مبيعات" : "Senior Sales Specialist",
+        owner: getActiveOwnerDisplay(isAr ? "سارة منصور" : "Sara Mansour"),
+        roleOwner: isAr ? "مسؤول حسابات استراتيجية" : "Key Account Executive",
         q1: isAr
           ? "المواصفات الفنية اعتمدت بالكامل، والعميل طلب خصم تعجيل 3.5% للدفع الفوري."
           : "Technical specifications approved 100%; client requested 3.5% prompt-payment discount to sign today.",
@@ -565,11 +625,11 @@ export function AdvancedReportsView({ panel }: Props) {
         q4: isAr
           ? "الموافقة الفورية على خصم السداد النقدي بنسبة 3.5% وتجهيز مسودة العقد اليوم."
           : "Approve 3.5% prompt payment discount immediately and deliver contract draft today.",
-        q5: isAr ? "المدير التنفيذي والمالية" : "CEO & Finance Controller",
+        q5: getActiveOwnerDisplay(isAr ? "سارة منصور والإدارة التجارية" : "Sara Mansour & Commercial Director"),
         q6: isAr ? "إيداع الدفعة الأولى قبل 30 نوفمبر 2026" : "Down payment banked before November 30, 2026",
       },
     ];
-  }, [isAr]);
+  }, [isAr, isAccountActive]);
 
   // Handlers
   const handlePeriodChange = (newPeriod: PeriodKey) => {
@@ -1205,7 +1265,7 @@ export function AdvancedReportsView({ panel }: Props) {
                           <div>
                             <div className="font-bold text-foreground">{deal.company}</div>
                             <div className="text-[10px] text-muted-foreground">
-                              {deal.owner || "Unassigned"} · {deal.status} · {deal.probability}%
+                              {getActiveOwnerDisplay(deal.owner)} · {deal.status} · {deal.probability}%
                             </div>
                           </div>
                           <div className="text-end font-mono font-bold text-rose-600 dark:text-rose-400">
@@ -1257,7 +1317,7 @@ export function AdvancedReportsView({ panel }: Props) {
                           <div>
                             <div className="font-bold text-foreground">{deal.company}</div>
                             <div className="text-[10px] text-muted-foreground">
-                              {deal.owner || "Unassigned"} · {deal.status} · {deal.probability}%
+                              {getActiveOwnerDisplay(deal.owner)} · {deal.status} · {deal.probability}%
                             </div>
                           </div>
                           <div className="text-end font-mono font-bold text-emerald-600 dark:text-emerald-400">
@@ -1304,7 +1364,7 @@ export function AdvancedReportsView({ panel }: Props) {
                         <div>
                           <div className="font-semibold text-foreground">{deal.company}</div>
                           <div className="text-[10px] text-muted-foreground">
-                            {deal.owner || "Unassigned"} · {deal.probability}%
+                            {getActiveOwnerDisplay(deal.owner)} · {deal.probability}%
                           </div>
                         </div>
                         <div className="text-end font-mono text-muted-foreground">
@@ -1350,7 +1410,7 @@ export function AdvancedReportsView({ panel }: Props) {
                         <div>
                           <div className="font-bold text-foreground">{deal.company}</div>
                           <div className="text-[10px] text-muted-foreground">
-                            {deal.owner || "Unassigned"} · {deal.probability}%
+                            {getActiveOwnerDisplay(deal.owner)} · {deal.probability}%
                           </div>
                         </div>
                         <div className="text-end font-mono font-bold text-blue-600 dark:text-blue-400">
@@ -1648,7 +1708,7 @@ export function AdvancedReportsView({ panel }: Props) {
                       <div>Urbnlanes Headquarters</div>
                       <div className="text-[10px] text-muted-foreground">Commercial Complex · Cairo</div>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">Mohamed Hosny</td>
+                    <td className="px-4 py-3 text-muted-foreground">{getActiveOwnerDisplay(isAr ? "كريم عادل" : "Karim Adel")}</td>
                     <td className="px-4 py-3 font-bold text-amber-600">Negotiation</td>
                     <td className="px-4 py-3 font-mono font-bold text-foreground">$480,000</td>
                     <td className="px-4 py-3 text-rose-600 font-bold">48 {isAr ? "يوماً" : "Days"}</td>
@@ -1663,7 +1723,7 @@ export function AdvancedReportsView({ panel }: Props) {
                       <div>Al Futtaim Logistics Hub</div>
                       <div className="text-[10px] text-muted-foreground">Logistics & Warehousing · Dubai</div>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">Presales Team</td>
+                    <td className="px-4 py-3 text-muted-foreground">{getActiveOwnerDisplay(isAr ? "عمر طارق" : "Omar Tarek")}</td>
                     <td className="px-4 py-3 font-bold text-amber-600">Quotation Revision</td>
                     <td className="px-4 py-3 font-mono font-bold text-foreground">$320,000</td>
                     <td className="px-4 py-3 text-rose-600 font-bold">36 {isAr ? "يوماً" : "Days"}</td>
@@ -1678,7 +1738,7 @@ export function AdvancedReportsView({ panel }: Props) {
                       <div>Palm Hills Business Park</div>
                       <div className="text-[10px] text-muted-foreground">Infrastructure Systems</div>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">Ahmed Ali</td>
+                    <td className="px-4 py-3 text-muted-foreground">{getActiveOwnerDisplay(isAr ? "سارة منصور" : "Sara Mansour")}</td>
                     <td className="px-4 py-3 font-bold text-blue-600">Proposal</td>
                     <td className="px-4 py-3 font-mono font-bold text-foreground">$210,000</td>
                     <td className="px-4 py-3 text-amber-600 font-bold">31 {isAr ? "يوماً" : "Days"}</td>
