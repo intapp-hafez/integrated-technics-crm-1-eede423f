@@ -111,7 +111,18 @@ export function NpiNewAccountsTab({
           </thead>
           <tbody className="divide-y divide-border/50">
             {recentAccounts.map((proj) => {
-              const linkedCount = leads.filter((l) => l.project_id === proj.id).length;
+              const linkedLeads = leads.filter(
+                (l) =>
+                  l.project_id === proj.id ||
+                  (proj.client_id && l.client_id === proj.client_id),
+              );
+              const linkedValue = linkedLeads.reduce((s, l) => s + Number(l.value || 0), 0);
+              const displayValue = Number(proj.budget || proj.offered_value || linkedValue || 0);
+              const displaySector =
+                (isAr ? proj.category_ar : proj.category_en) ||
+                proj.category_en ||
+                proj.account_type ||
+                "—";
               return (
                 <tr key={proj.id} className="hover:bg-secondary/30">
                   <td className="py-3 ps-3 font-bold text-foreground">
@@ -121,15 +132,15 @@ export function NpiNewAccountsTab({
                     </span>
                   </td>
                   <td className="py-3 px-3 text-muted-foreground">
-                    {isAr && proj.category_ar ? proj.category_ar : proj.category_en || "—"}
+                    {displaySector}
                   </td>
                   <td className="py-3 px-3 text-end font-mono">
-                    {fmtMoney(Number(proj.budget || proj.offered_value || 0))}
+                    {fmtMoney(displayValue)}
                   </td>
                   <td className="py-3 px-3 text-end font-mono font-bold text-purple-600">
                     <span className="inline-flex items-center gap-1">
                       <Sparkles className="h-3 w-3" />
-                      {linkedCount}
+                      {linkedLeads.length}
                     </span>
                   </td>
                   <td className="py-3 pe-3 text-end text-muted-foreground">
