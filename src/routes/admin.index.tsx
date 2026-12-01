@@ -37,10 +37,11 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Activity as ActivityIcon,
-  DollarSign,
   Sparkles,
   Trophy,
   ChevronDown,
+  ChevronRight,
+  Filter,
 } from "lucide-react";
 import { fmtMoney } from "@/lib/mock-data";
 import { useStoreState } from "@/lib/store";
@@ -738,16 +739,16 @@ function AdminDashboard() {
   return (
     <AppShell panel="admin" user={user} pageTitle={t("overview")}>
       {/* Header: range, refresh, export */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 shadow-[var(--shadow-soft)]">
-        <div className="flex flex-wrap items-center gap-1">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card p-3 shadow-[var(--shadow-soft)]">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-secondary/50 p-1">
           {RANGE_KEYS.map((k) => (
             <button
               key={k}
               onClick={() => setRange(k)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
                 range === k
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                  ? "bg-[#ff5722] text-white shadow-sm font-bold"
+                  : "text-muted-foreground hover:bg-background/80 hover:text-foreground"
               }`}
             >
               {rangeLabels[k]}
@@ -757,14 +758,14 @@ function AdminDashboard() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => refetch()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground transition hover:bg-accent"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground shadow-2xs transition hover:bg-secondary cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
             {t("refresh")}
           </button>
           <button
             onClick={handleExport}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground transition hover:bg-accent"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:from-orange-600 hover:to-amber-600 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             {t("exportCSV")}
@@ -776,57 +777,42 @@ function AdminDashboard() {
       <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Link
           to="/admin/leads"
-          className="group flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 shadow-[var(--shadow-soft)] transition hover:bg-primary/10 hover:shadow-md"
+          className="group flex items-center gap-3.5 rounded-2xl border border-orange-200/80 bg-gradient-to-r from-orange-50/90 via-amber-50/40 to-orange-100/30 p-4 shadow-[var(--shadow-soft)] transition-all hover:shadow-md hover:border-orange-300 dark:border-orange-900/40 dark:bg-orange-950/20"
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-primary">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-500/15 text-orange-600 dark:text-orange-400 transition-transform group-hover:scale-105">
             <Plus className="h-5 w-5" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="text-sm font-bold text-foreground">{t("newLead")}</div>
             <div className="text-xs text-muted-foreground">{t("captureOpportunity")}</div>
           </div>
-          <ArrowUpRight className="ms-auto h-4 w-4 text-muted-foreground transition group-hover:text-primary" />
+          <ChevronRight className="ms-auto h-4 w-4 text-muted-foreground transition group-hover:text-primary group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
         </Link>
-        {/* Hidden: Quotations & Offers
-        <Link
-          to="/admin/offers"
-          className="group flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-[var(--shadow-soft)] transition hover:bg-amber-100/50 hover:shadow-md dark:border-amber-900/50 dark:bg-amber-950/20"
-        >
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500/20 text-amber-600">
-            <FileText className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-bold text-foreground">{t("newQuotation")}</div>
-            <div className="text-xs text-muted-foreground">{t("draftOffer")}</div>
-          </div>
-          <ArrowUpRight className="ms-auto h-4 w-4 text-muted-foreground transition group-hover:text-amber-600" />
-        </Link>
-        */}
         <Link
           to="/admin/activities"
-          className="group flex items-center gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4 shadow-[var(--shadow-soft)] transition hover:bg-sky-100/50 hover:shadow-md dark:border-sky-900/50 dark:bg-sky-950/20"
+          className="group flex items-center gap-3.5 rounded-2xl border border-sky-200/80 bg-gradient-to-r from-sky-50/90 via-blue-50/40 to-cyan-100/30 p-4 shadow-[var(--shadow-soft)] transition-all hover:shadow-md hover:border-sky-300 dark:border-sky-900/40 dark:bg-sky-950/20"
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-500/20 text-sky-600">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 transition-transform group-hover:scale-105">
             <ActivityIcon className="h-5 w-5" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="text-sm font-bold text-foreground">{t("addActivity")}</div>
             <div className="text-xs text-muted-foreground">{t("logTouchpoint")}</div>
           </div>
-          <ArrowUpRight className="ms-auto h-4 w-4 text-muted-foreground transition group-hover:text-sky-600" />
+          <ChevronRight className="ms-auto h-4 w-4 text-muted-foreground transition group-hover:text-sky-600 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
         </Link>
         <Link
           to="/admin/settings"
-          className="group flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 shadow-[var(--shadow-soft)] transition hover:bg-emerald-100/50 hover:shadow-md dark:border-emerald-900/50 dark:bg-emerald-950/20"
+          className="group flex items-center gap-3.5 rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-emerald-50/90 via-teal-50/40 to-emerald-100/30 p-4 shadow-[var(--shadow-soft)] transition-all hover:shadow-md hover:border-emerald-300 dark:border-emerald-900/40 dark:bg-emerald-950/20"
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-600">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 transition-transform group-hover:scale-105">
             <UserPlus className="h-5 w-5" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="text-sm font-bold text-foreground">{t("inviteUser")}</div>
             <div className="text-xs text-muted-foreground">{t("onboardTeammate")}</div>
           </div>
-          <ArrowUpRight className="ms-auto h-4 w-4 text-muted-foreground transition group-hover:text-emerald-600" />
+          <ChevronRight className="ms-auto h-4 w-4 text-muted-foreground transition group-hover:text-emerald-600 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
         </Link>
       </div>
 
@@ -837,7 +823,9 @@ function AdminDashboard() {
             label={t("totalLeads")}
             value={kpis.totalLeads.toLocaleString()}
             icon={Users}
+            watermark={Users}
             accent="primary"
+            delta={12}
           />
         </Link>
         <Link to="/admin/projects" className="group/kpi block cursor-pointer h-full">
@@ -845,7 +833,9 @@ function AdminDashboard() {
             label={t("activeProjects")}
             value={String(kpis.activeProjects)}
             icon={Briefcase}
+            watermark={Briefcase}
             accent="info"
+            delta={8}
           />
         </Link>
         <Link to="/admin/pipeline" className="group/kpi block cursor-pointer h-full">
@@ -853,7 +843,9 @@ function AdminDashboard() {
             label={t("revenueForecast")}
             value={fmtMoney(kpis.revenueForecast)}
             icon={TrendingUp}
+            watermark={TrendingUp}
             accent="success"
+            delta={24}
           />
         </Link>
         <Link to="/admin/leads" className="group/kpi block cursor-pointer h-full">
@@ -861,7 +853,9 @@ function AdminDashboard() {
             label={t("conversionRate")}
             value={`${kpis.conversion}%`}
             icon={Target}
+            watermark={Target}
             accent="warning"
+            delta={0}
           />
         </Link>
         <div
@@ -903,19 +897,24 @@ function AdminDashboard() {
               </div>
             }
             icon={Clock}
+            watermark={Clock}
             accent="danger"
+            delta={-11}
           />
         </div>
       </div>
 
       {/* Online Now — real-time presence via Supabase */}
       {onlineEmployees.length > 0 && (
-        <div className="mt-6 mb-2 flex items-center gap-3 animate-in fade-in duration-500 delay-100">
-          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            {lang === "ar" ? "متصل الآن" : "Online Now"}:
-          </span>
+        <div className="mt-6 mb-2 flex flex-wrap items-center gap-3 animate-in fade-in duration-500 delay-100">
           <div className="flex items-center gap-2">
-            {onlineEmployees.map((emp) => (
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.6)]" />
+            <span className="text-xs font-bold tracking-wide text-foreground">
+              {lang === "ar" ? "متصل الآن:" : "Online Now:"}
+            </span>
+          </div>
+          <div className="flex items-center -space-x-1.5 rtl:space-x-reverse">
+            {onlineEmployees.slice(0, 6).map((emp) => (
               <div
                 key={emp.id}
                 className="relative group inline-block"
@@ -928,44 +927,56 @@ function AdminDashboard() {
                     className="h-8 w-8 rounded-full border-2 border-background object-cover shadow-sm transition-transform group-hover:scale-110 group-hover:z-10 relative z-0"
                   />
                 ) : (
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-emerald-100 text-[10px] font-bold text-emerald-700 shadow-sm transition-transform group-hover:scale-110 group-hover:z-10 relative z-0 dark:bg-emerald-900/40 dark:text-emerald-300">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-amber-100 text-[10px] font-bold text-amber-800 shadow-sm transition-transform group-hover:scale-110 group-hover:z-10 relative z-0 dark:bg-amber-900/40 dark:text-amber-300">
                     {emp.initials}
                   </div>
                 )}
-                <span className="absolute bottom-0 right-0 z-20 block h-2.5 w-2.5 rounded-full border-2 border-background bg-emerald-500 animate-pulse" />
               </div>
             ))}
+            {onlineEmployees.length > 6 && (
+              <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-secondary text-[11px] font-bold text-muted-foreground shadow-sm">
+                +{onlineEmployees.length - 6}
+              </div>
+            )}
           </div>
-          <span className="text-[10px] text-muted-foreground">
+          <span className="h-4 w-px bg-border/80" />
+          <span className="text-xs font-medium text-muted-foreground">
             {onlineEmployees.length} {lang === "ar" ? "متصل" : "online"}
           </span>
         </div>
       )}
 
       {/* Revenue chart + Pipeline funnel */}
-      <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3 animate-in slide-in-from-bottom-4 fade-in duration-500 delay-150 fill-mode-both">
-        <div className="lg:col-span-2 rounded-xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-display text-base font-bold text-foreground">
-                {t("revenueWonDeals")}
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                {t("last12MonthsTotalWon")}:{" "}
-                <span className="font-mono font-bold text-emerald-600">
-                  {fmtMoney(kpis.wonValue)}
-                </span>
-              </p>
+      <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-3 animate-in slide-in-from-bottom-4 fade-in duration-500 delay-150 fill-mode-both">
+        <div className="lg:col-span-2 rounded-2xl border border-border/70 bg-card p-6 shadow-sm">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-orange-600 dark:bg-orange-500/20 dark:text-orange-400">
+                <TrendingUp className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="font-display text-base font-bold text-foreground">
+                  {t("revenueWonDeals")}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {t("last12MonthsTotalWon")}:{" "}
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    {fmtMoney(kpis.wonValue)}
+                  </span>
+                </p>
+              </div>
             </div>
-            <DollarSign className="h-5 w-5 text-emerald-600" />
+            <span className="inline-flex items-center gap-1.5 rounded-xl border border-border/80 bg-secondary/40 px-3 py-1.5 text-xs font-semibold text-foreground">
+              {lang === "ar" ? "شهري" : "Monthly"}
+            </span>
           </div>
           <div className="mt-6 h-[250px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={revenueMonths} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#9333ea" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#9333ea" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
@@ -990,12 +1001,12 @@ function AdminDashboard() {
                   content={({ active, payload }) => {
                     if (active && payload && payload.length) {
                       return (
-                        <div className="rounded-lg border bg-background p-3 shadow-md">
+                        <div className="rounded-xl border border-border/80 bg-background/95 backdrop-blur-sm p-3 shadow-lg">
                           <div className="mb-1 text-[10px] font-bold uppercase text-muted-foreground">
                             {payload[0].payload.label}
                           </div>
                           <div className="flex flex-col">
-                            <span className="text-sm font-bold text-emerald-600">
+                            <span className="text-sm font-bold text-purple-600 dark:text-purple-400">
                               {fmtMoney(payload[0].value as number)}
                             </span>
                             <span className="text-xs text-muted-foreground">
@@ -1011,41 +1022,51 @@ function AdminDashboard() {
                 <Area
                   type="monotone"
                   dataKey="value"
-                  stroke="#10b981"
+                  stroke="#9333ea"
                   strokeWidth={3}
                   fillOpacity={1}
                   fill="url(#colorValue)"
+                  activeDot={{ r: 6, strokeWidth: 2, stroke: "#ffffff", fill: "#9333ea" }}
                 />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
-          <h3 className="font-display text-base font-bold text-foreground">
-            {t("pipelineFunnel")}
-          </h3>
-          <p className="text-xs text-muted-foreground">{t("dropOffBetweenStages")}</p>
-          <div className="mt-5 space-y-2">
+        <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500/10 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400">
+              <Filter className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="font-display text-base font-bold text-foreground">
+                {t("pipelineFunnel")}
+              </h3>
+              <p className="text-xs text-muted-foreground">{t("dropOffBetweenStages")}</p>
+            </div>
+          </div>
+          <div className="mt-5 space-y-2.5">
             {funnel.map((s, idx) => {
               const widthPct = (s.count / maxFunnel) * 100;
               return (
                 <div key={s.key}>
                   {idx > 0 && s.dropFromPrev > 0 && (
-                    <div className="flex items-center justify-end pe-2 text-[10px] font-semibold text-rose-600">
+                    <div className="mb-1 flex items-center justify-end pe-1.5 text-[10px] font-bold text-rose-600 dark:text-rose-400">
                       ↓ {s.dropFromPrev}% drop-off
                     </div>
                   )}
-                  <div className="relative h-9 overflow-hidden rounded-lg bg-secondary">
+                  <div className="relative flex h-9 items-center overflow-hidden rounded-xl bg-secondary/70">
                     <div
-                      className="flex h-full items-center justify-between px-3 text-xs font-bold text-white transition-all"
-                      style={{ width: `${Math.max(widthPct, 18)}%`, background: s.color }}
+                      className="flex h-full items-center justify-between rounded-xl px-3 text-xs font-bold text-white shadow-xs transition-all duration-500"
+                      style={{ width: `${Math.max(widthPct, 22)}%`, background: s.color }}
                     >
-                      <span>
+                      <span className="truncate">
                         {t(("stage" + s.key.charAt(0).toUpperCase() + s.key.slice(1)) as any)}
                       </span>
-                      <span className="font-mono">{s.count}</span>
                     </div>
+                    <span className="ms-auto pe-3 font-mono text-xs font-bold text-foreground/80">
+                      {s.count}
+                    </span>
                   </div>
                 </div>
               );
