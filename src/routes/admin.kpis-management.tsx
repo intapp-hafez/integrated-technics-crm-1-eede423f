@@ -10,6 +10,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { fmtMoney } from "@/lib/mock-data";
 import { formatDate } from "@/lib/utils";
 import {
+  Area,
+  AreaChart,
   BarChart,
   Bar,
   CartesianGrid,
@@ -44,163 +46,76 @@ import {
   MapPin,
   Phone,
   Mail,
+  Activity as ActivityIcon,
+  GitBranch,
+  ClipboardCheck,
+  BarChart3,
 } from "lucide-react";
+import {
+  type PeriodKey,
+  type KpiTabKey,
+  type GeneralEvalRecord,
+  type DirectorEvalRecord,
+  type KpiEvalStore,
+  RATING_META,
+  getPeriodBounds,
+  getTargetForPeriod,
+  scoreToRating,
+} from "@/components/kpis-management/types";
+import {
+  SalesTargetsTab,
+  WeeklyProductivityTab,
+  PipelineConversionTab,
+} from "@/components/kpis-management/KpiSubTabsPart1";
+import {
+  NpiNewAccountsTab,
+  LearningDevelopmentTab,
+  QuarterlyReviewTab,
+} from "@/components/kpis-management/KpiSubTabsPart2";
 
 export const Route = createFileRoute("/admin/kpis-management")({
   component: KPIsManagementPage,
   head: () => ({ meta: [{ title: "KPIs Management · INT-CRM" }] }),
 });
 
-type PeriodKey = "full_year" | "h1" | "h2" | "q1" | "q2" | "q3" | "q4";
-type TabKey = "overview" | "scorecard" | "general" | "director";
-
-interface GeneralEvalRecord {
-  behavior: number;
-  appearance: number;
-  deadlines: number;
-  teamwork: number;
-  policy: number;
-  responsiveness: number;
-  initiative: number;
-  notes?: string;
-}
-
-interface DirectorEvalRecord {
-  rating: 1 | 2 | 3 | 4 | 5;
-  notes: string;
-  updatedAt: string;
-}
-
 const EVAL_STORAGE_KEY = "int_crm_kpi_evaluations_v1";
 
-function getPeriodBounds(period: PeriodKey, year: number): { start: Date; end: Date; labelEn: string; labelAr: string } {
-  switch (period) {
-    case "q1":
-      return { start: new Date(year, 0, 1), end: new Date(year, 3, 1), labelEn: `Q1 ${year}`, labelAr: `الربع الأول ${year}` };
-    case "q2":
-      return { start: new Date(year, 3, 1), end: new Date(year, 6, 1), labelEn: `Q2 ${year}`, labelAr: `الربع الثاني ${year}` };
-    case "q3":
-      return { start: new Date(year, 6, 1), end: new Date(year, 9, 1), labelEn: `Q3 ${year}`, labelAr: `الربع الثالث ${year}` };
-    case "q4":
-      return { start: new Date(year, 9, 1), end: new Date(year + 1, 0, 1), labelEn: `Q4 ${year}`, labelAr: `الربع الرابع ${year}` };
-    case "h1":
-      return { start: new Date(year, 0, 1), end: new Date(year, 6, 1), labelEn: `H1 ${year}`, labelAr: `النصف الأول ${year}` };
-    case "h2":
-      return { start: new Date(year, 6, 1), end: new Date(year + 1, 0, 1), labelEn: `H2 ${year}`, labelAr: `النصف الثاني ${year}` };
-    default:
-      return { start: new Date(year, 0, 1), end: new Date(year + 1, 0, 1), labelEn: `FY ${year}`, labelAr: `السنة الكاملة ${year}` };
-  }
-}
-
-function getTargetForPeriod(profile: any, period: PeriodKey): number {
-  const q1 = Number(profile.q1_target || 0);
-  const q2 = Number(profile.q2_target || 0);
-  const q3 = Number(profile.q3_target || 0);
-  const q4 = Number(profile.q4_target || 0);
-  const qSum = q1 + q2 + q3 + q4;
-  const annual = Number(profile.annual_target || profile.target_value || qSum || 0);
-
-  if (period === "q1") return q1 || annual * 0.25;
-  if (period === "q2") return q2 || annual * 0.25;
-  if (period === "q3") return q3 || annual * 0.25;
-  if (period === "q4") return q4 || annual * 0.25;
-  if (period === "h1") return (q1 + q2) || annual * 0.5;
-  if (period === "h2") return (q3 + q4) || annual * 0.5;
-  return annual;
-}
-
-function scoreToRating(scorePct: number): 1 | 2 | 3 | 4 | 5 {
-  if (scorePct >= 100) return 5;
-  if (scorePct >= 90) return 4;
-  if (scorePct >= 75) return 3;
-  if (scorePct >= 60) return 2;
-  return 1;
-}
-
-const RATING_META: Record<
-  1 | 2 | 3 | 4 | 5,
-  { titleEn: string; titleAr: string; range: string; descEn: string; descAr: string; color: string; bg: string; border: string }
-> = {
-  1: {
-    titleEn: "Unsatisfactory",
-    titleAr: "غير مرضٍ",
-    range: "< 60%",
-    descEn: "Most KPIs missed; performance improvement plan required.",
-    descAr: "فشل في معظم المؤشرات؛ يتطلب خطة تحسين أداء.",
-    color: "text-rose-600 dark:text-rose-400",
-    bg: "bg-rose-500/10",
-    border: "border-rose-500/30",
-  },
-  2: {
-    titleEn: "Needs Improvement",
-    titleAr: "يحتاج إلى تحسين",
-    range: "60–74%",
-    descEn: "Several KPIs missed; coaching and close follow-up needed.",
-    descAr: "فشل في عدة مؤشرات؛ يحتاج توجيه ومتابعة لصيقة.",
-    color: "text-amber-600 dark:text-amber-400",
-    bg: "bg-amber-500/10",
-    border: "border-amber-500/30",
-  },
-  3: {
-    titleEn: "Meets Expectations",
-    titleAr: "يلبي التوقعات",
-    range: "75–89%",
-    descEn: "Core KPIs met; consistent, reliable delivery.",
-    descAr: "تحقيق المؤشرات الأساسية؛ أداء ثابت وموثوق.",
-    color: "text-sky-600 dark:text-sky-400",
-    bg: "bg-sky-500/10",
-    border: "border-sky-500/30",
-  },
-  4: {
-    titleEn: "Exceeds Expectations",
-    titleAr: "يفوق التوقعات",
-    range: "90–99%",
-    descEn: "Most KPIs exceeded; strong pipeline and conversion.",
-    descAr: "تجاوز معظم المؤشرات؛ خط أنابيب ومعدل تحويل قوي.",
-    color: "text-teal-600 dark:text-teal-400",
-    bg: "bg-teal-500/10",
-    border: "border-teal-500/30",
-  },
-  5: {
-    titleEn: "Outstanding",
-    titleAr: "متميز",
-    range: "100%+",
-    descEn: "All KPIs exceeded; role model for the team.",
-    descAr: "تجاوز جميع المؤشرات؛ قدوة للفريق.",
-    color: "text-emerald-600 dark:text-emerald-400",
-    bg: "bg-emerald-500/10",
-    border: "border-emerald-500/30",
-  },
-};
-
 function KPIsManagementPage() {
-  const { lang, dir } = useI18n();
+  const { lang } = useI18n();
   const { profile: currentProfile } = useAuth();
   const isAr = lang === "ar";
   const currentYear = new Date().getFullYear();
 
-  const [tab, setTab] = useState<TabKey>("overview");
+  const [tab, setTab] = useState<KpiTabKey>("overview");
   const [period, setPeriod] = useState<PeriodKey>("full_year");
   const [sectorFilter, setSectorFilter] = useState<string>("all");
   const [employeeFilter, setEmployeeFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedEmpId, setSelectedEmpId] = useState<string>("");
 
-  const [evalStore, setEvalStore] = useState<{
-    general: Record<string, GeneralEvalRecord>;
-    director: Record<string, DirectorEvalRecord>;
-  }>({ general: {}, director: {} });
+  const [evalStore, setEvalStore] = useState<KpiEvalStore>({
+    general: {},
+    director: {},
+    learning: {},
+  });
 
   useEffect(() => {
     try {
       const raw = localStorage.getItem(EVAL_STORAGE_KEY);
-      if (raw) setEvalStore(JSON.parse(raw));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setEvalStore({
+          general: parsed.general || {},
+          director: parsed.director || {},
+          learning: parsed.learning || {},
+        });
+      }
     } catch {
       // ignore invalid storage
     }
   }, []);
 
-  const persistEvals = (next: typeof evalStore) => {
+  const persistEvals = (next: KpiEvalStore) => {
     setEvalStore(next);
     try {
       localStorage.setItem(EVAL_STORAGE_KEY, JSON.stringify(next));
@@ -249,7 +164,6 @@ function KPIsManagementPage() {
 
   const bounds = useMemo(() => getPeriodBounds(period, currentYear), [period, currentYear]);
 
-  // Non-admin active staff
   const salesStaff = useMemo(() => {
     if (!data) return [];
     const roleMap = new Map<string, string>();
@@ -298,6 +212,11 @@ function KPIsManagementPage() {
         proposalCount: 0,
         wonCount: 0,
         totalLeadsCount: 0,
+        meetingsCount: 0,
+        filteredLeads: [] as any[],
+        filteredActivities: [] as any[],
+        filteredProjects: [] as any[],
+        conversionTrend: [] as any[],
         sectorRows: [] as any[],
         employeeRows: [] as any[],
         recentActivities: [] as any[],
@@ -306,14 +225,12 @@ function KPIsManagementPage() {
 
     const startIso = bounds.start.toISOString();
     const endIso = bounds.end.toISOString();
-
     const projectById = new Map(data.projects.map((p) => [p.id, p]));
 
     const filteredProfiles =
       employeeFilter === "all"
         ? salesStaff
         : salesStaff.filter((p) => p.id === employeeFilter);
-
     const filteredProfileIds = new Set(filteredProfiles.map((p) => p.id));
 
     const filteredProjects = data.projects.filter((p) => {
@@ -338,7 +255,6 @@ function KPIsManagementPage() {
       return true;
     });
 
-    // Targets
     let totalTarget = 0;
     let h1Target = 0;
     let h2Target = 0;
@@ -351,14 +267,12 @@ function KPIsManagementPage() {
     const h1Pct = hTotal > 0 ? Math.round((h1Target / hTotal) * 100) : 50;
     const h2Pct = hTotal > 0 ? 100 - h1Pct : 50;
 
-    // Pipeline & Won
     const openLeads = filteredLeads.filter((l) => l.status !== "lost");
     const pipelineValue = openLeads.reduce((s, l) => s + Number(l.value || 0), 0);
     const wonLeads = filteredLeads.filter((l) => l.status === "won");
     const wonValue = wonLeads.reduce((s, l) => s + Number(l.value || 0), 0);
     const coverage = totalTarget > 0 ? Number((pipelineValue / totalTarget).toFixed(2)) : 0;
 
-    // Conversion: Qualified/Proposal/Negotiation/Won -> Won
     const qualifiedPool = filteredLeads.filter((l) =>
       ["qualified", "proposal", "negotiation", "won"].includes(l.status),
     );
@@ -367,12 +281,10 @@ function KPIsManagementPage() {
         ? Number(((wonLeads.length / qualifiedPool.length) * 100).toFixed(1))
         : 0;
 
-    // New Accounts in period
     const newAccountsCount = filteredProjects.filter(
       (p) => p.created_at >= startIso && p.created_at < endIso,
     ).length;
 
-    // Weekly Productivity & CRM Inputs (last 7 days)
     const sevenDaysAgo = new Date(Date.now() - 7 * 86400_000).toISOString();
     const recentWeekActivities = data.activities.filter(
       (a) =>
@@ -396,23 +308,38 @@ function KPIsManagementPage() {
         ? Math.round((completedOrApproved / filteredActivities.length) * 100)
         : 100;
 
-    // NPI / Horizontal Growth: leads linked to existing projects created before period start
     const npiCount = filteredLeads.filter((l) => {
       if (!l.project_id) return false;
       const proj = projectById.get(l.project_id);
       return proj && proj.created_at < startIso;
     }).length;
 
-    // L&D: percentage of staff with >= 1 skill/certification recorded
     const staffWithSkills = filteredProfiles.filter(
-      (p) => Array.isArray(p.skills) && p.skills.length > 0,
+      (p) =>
+        (Array.isArray(p.skills) && p.skills.length > 0) ||
+        evalStore.learning[p.id]?.certificationStatus === "certified",
     ).length;
     const ldRate =
       filteredProfiles.length > 0
         ? Math.round((staffWithSkills / filteredProfiles.length) * 100)
         : 0;
 
-    // Sector Performance
+    // 6-month conversion trend (Mockup 1)
+    const conversionTrend = Array.from({ length: 6 }).map((_, idx) => {
+      const d = new Date();
+      d.setMonth(d.getMonth() - (5 - idx), 1);
+      const mStart = new Date(d.getFullYear(), d.getMonth(), 1).toISOString();
+      const mEnd = new Date(d.getFullYear(), d.getMonth() + 1, 1).toISOString();
+      const label = d.toLocaleDateString(isAr ? "ar-EG" : "en-US", { month: "short" });
+      const mLeads = data.leads.filter((l) => l.created_at >= mStart && l.created_at < mEnd);
+      const mQual = mLeads.filter((l) =>
+        ["qualified", "proposal", "negotiation", "won"].includes(l.status),
+      ).length;
+      const mWon = mLeads.filter((l) => l.status === "won").length;
+      const rate = mQual > 0 ? Number(((mWon / mQual) * 100).toFixed(1)) : 0;
+      return { label, rate };
+    });
+
     const sectorMap = new Map<
       string,
       { sector: string; target: number; pipeline: number; won: number; newAccounts: number; qualified: number; wonCount: number }
@@ -482,7 +409,6 @@ function KPIsManagementPage() {
       })
       .sort((a, b) => b.pipeline - a.pipeline);
 
-    // Employee Scorecard Rows
     const employeeRows = salesStaff
       .filter((p) => filteredProfileIds.has(p.id) || employeeFilter === "all")
       .map((emp) => {
@@ -518,7 +444,6 @@ function KPIsManagementPage() {
         const attendanceRate =
           empAtt.length > 0 ? Math.round((presentAtt / empAtt.length) * 100) : 100;
 
-        // Weighted composite score (0 - 110)
         const covScore = empTarget > 0 ? Math.min((empCov / 4) * 100, 110) : empPipeline > 0 ? 100 : 0;
         const convScore = Math.min((empConv / 15) * 100, 110);
         const crmScore = Math.min((empCrmInputs / 20) * 100, 110);
@@ -569,29 +494,22 @@ function KPIsManagementPage() {
       proposalCount: filteredLeads.filter((l) => ["proposal", "negotiation", "won"].includes(l.status)).length,
       wonCount: wonLeads.length,
       totalLeadsCount: filteredLeads.length,
+      meetingsCount: filteredActivities.filter((a) => a.type === "meeting" || a.type === "visit").length,
+      filteredLeads,
+      filteredActivities,
+      filteredProjects,
+      conversionTrend,
       sectorRows,
       employeeRows,
       recentActivities,
     };
-  }, [data, bounds, period, sectorFilter, employeeFilter, salesStaff, sectors, evalStore]);
+  }, [data, bounds, period, sectorFilter, employeeFilter, salesStaff, sectors, evalStore, isAr]);
 
   const pipelineChartData = useMemo(() => {
     return [
-      {
-        name: isAr ? "المستهدف" : "Assigned Target",
-        value: computed.totalTarget,
-        fill: "#f97316",
-      },
-      {
-        name: isAr ? "قيمة الفرص" : "Pipeline Value",
-        value: computed.pipelineValue,
-        fill: "#0ea5e9",
-      },
-      {
-        name: isAr ? "المبيعات المغلقة" : "Won Orders",
-        value: computed.wonValue,
-        fill: "#10b981",
-      },
+      { name: isAr ? "المستهدف" : "Assigned Target", value: computed.totalTarget, fill: "#f97316" },
+      { name: isAr ? "قيمة الفرص" : "Pipeline Value", value: computed.pipelineValue, fill: "#0ea5e9" },
+      { name: isAr ? "المبيعات المغلقة" : "Won Orders", value: computed.wonValue, fill: "#10b981" },
     ];
   }, [computed, isAr]);
 
@@ -688,25 +606,36 @@ function KPIsManagementPage() {
     email: Mail,
   };
 
+  const navTabs: { key: KpiTabKey; en: string; ar: string; icon: typeof Target }[] = [
+    { key: "overview", en: "KPI Dashboard", ar: "لوحة المؤشرات", icon: Target },
+    { key: "targets", en: "Sales Targets", ar: "أهداف المبيعات", icon: BarChart3 },
+    { key: "scorecard", en: "Employee Scorecard", ar: "بطاقة الموظفين", icon: Users },
+    { key: "productivity", en: "Weekly Productivity", ar: "الإنتاجية الأسبوعية", icon: ActivityIcon },
+    { key: "pipeline", en: "Pipeline & Conversion", ar: "خط الأنابيب والتحويل", icon: GitBranch },
+    { key: "npi", en: "NPI & New Accounts", ar: "الحسابات الجديدة و NPI", icon: Sparkles },
+    { key: "learning", en: "Learning & Dev", ar: "التعلم والتطوير", icon: GraduationCap },
+    { key: "general", en: "General Performance", ar: "الأداء العام", icon: ShieldCheck },
+    { key: "quarterly", en: "Quarterly Review", ar: "المراجعة الربع سنوية", icon: ClipboardCheck },
+    { key: "director", en: "Director Evaluation", ar: "تقييم المدير", icon: Award },
+  ];
+
   return (
     <AppShell panel="admin" user={user} pageTitle={isAr ? "إدارة مؤشرات الأداء" : "KPIs Management"}>
       {/* Header & Global Filters */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-md shadow-orange-500/25">
-              <Target className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="font-display text-2xl font-extrabold tracking-tight text-foreground">
-                {isAr ? "إدارة مؤشرات الأداء" : "KPIs Management"}
-              </h1>
-              <p className="text-xs text-muted-foreground">
-                {isAr
-                  ? "بطاقة الأداء المتوازن لصحة خط الأنابيب، واكتساب العملاء، والتنفيذ، والتحويل"
-                  : "Balanced scorecard for pipeline health, customer acquisition, execution, and conversion"}
-              </p>
-            </div>
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-md shadow-orange-500/25">
+            <Target className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-foreground">
+              {isAr ? "إدارة مؤشرات الأداء" : "KPIs Management"}
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              {isAr
+                ? "بطاقة الأداء المتوازن لصحة خط الأنابيب، واكتساب العملاء، والتنفيذ، والتحويل"
+                : "Balanced scorecard for pipeline health, customer acquisition, execution, and conversion"}
+            </p>
           </div>
         </div>
 
@@ -770,24 +699,17 @@ function KPIsManagementPage() {
         </div>
       </div>
 
-      {/* Sub-navigation Tabs */}
+      {/* 10 Sub-Navigation Tabs matching kpis-plan */}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
-        <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl bg-secondary/70 p-1">
-          {(
-            [
-              { key: "overview", en: "KPI Scorecard", ar: "لوحة المؤشرات", icon: Target },
-              { key: "scorecard", en: "Employee Scorecard", ar: "بطاقة أداء الموظفين", icon: Users },
-              { key: "general", en: "General Performance", ar: "الأداء العام والسلوك", icon: ShieldCheck },
-              { key: "director", en: "Director Evaluation", ar: "تقييم مدير المبيعات", icon: Award },
-            ] as const
-          ).map((item) => {
+        <div className="flex flex-wrap items-center gap-1 rounded-2xl bg-secondary/70 p-1">
+          {navTabs.map((item) => {
             const Icon = item.icon;
             const active = tab === item.key;
             return (
               <button
                 key={item.key}
                 onClick={() => setTab(item.key)}
-                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
                   active
                     ? "bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
@@ -802,9 +724,9 @@ function KPIsManagementPage() {
 
         <Link
           to="/admin/kpis"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-orange-600 hover:underline dark:text-orange-400"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600 hover:underline dark:text-orange-400"
         >
-          {isAr ? "إعداد أوزان المؤشرات ←" : "Configure KPI Weights →"}
+          {isAr ? "إعداد أوزان المؤشرات" : "KPI Weights Setup →"}
         </Link>
       </div>
 
@@ -816,10 +738,10 @@ function KPIsManagementPage() {
         </div>
       ) : (
         <>
-          {/* TAB 1: SCORECARD OVERVIEW */}
+          {/* 1. KPI DASHBOARD OVERVIEW */}
           {tab === "overview" && (
             <div className="mt-6 space-y-6 animate-in fade-in duration-300">
-              {/* 8 Core Sales Performance KPI Cards */}
+              {/* 8 Gradient KPI Cards */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <KpiCard
                   label={isAr ? "تغطية خط الأنابيب" : "Pipeline Coverage"}
@@ -847,7 +769,7 @@ function KPIsManagementPage() {
                   accent="info"
                   subText={
                     isAr
-                      ? `الإجمالي السنوي: ${fmtMoney(computed.h1Target + computed.h2Target)}`
+                      ? `الإجمالي: ${fmtMoney(computed.h1Target + computed.h2Target)}`
                       : `Allocated by seasonality · Total ${fmtMoney(computed.h1Target + computed.h2Target)}`
                   }
                 />
@@ -860,7 +782,7 @@ function KPIsManagementPage() {
                   accent="success"
                   subText={
                     isAr
-                      ? `الحسابات والمشاريع المضافة (${bounds.labelAr})`
+                      ? `الحسابات المضافة (${bounds.labelAr})`
                       : `Accounts added in ${bounds.labelEn}`
                   }
                 />
@@ -873,13 +795,13 @@ function KPIsManagementPage() {
                   accent="warning"
                   subText={
                     isAr
-                      ? "الاجتماعات الفعالة والزيارات الميدانية (آخر 7 أيام)"
-                      : "Effective meetings & site visits (last 7d)"
+                      ? "الاجتماعات الفعالة والزيارات (آخر 7 أيام)"
+                      : "Effective meetings & site visits (7d)"
                   }
                 />
 
                 <KpiCard
-                  label={isAr ? "النمو الأفقي والمنتجات الجديدة (NPI)" : "NPI / Horizontal Growth"}
+                  label={isAr ? "النمو الأفقي (NPI)" : "NPI / Horizontal Growth"}
                   value={String(computed.npiCount)}
                   icon={Sparkles}
                   watermark={Sparkles}
@@ -913,7 +835,7 @@ function KPIsManagementPage() {
                   subText={
                     isAr
                       ? `الهدف ≥ 20/أسبوع · الالتزام ${computed.crmCompliancePct}%`
-                      : `Min. 20/week · ${computed.crmCompliancePct}% completion compliance`
+                      : `Min. 20/week · ${computed.crmCompliancePct}% compliance`
                   }
                 />
 
@@ -925,78 +847,48 @@ function KPIsManagementPage() {
                   accent={computed.conversionRate >= 15 ? "primary" : "danger"}
                   subText={
                     isAr
-                      ? "الحد الأدنى ≥ 15% (فرصة مؤهلة ← أمر بيع)"
-                      : "Min. 15% (Qualified / Quote → Won Order)"
+                      ? "الحد الأدنى ≥ 15% (مؤهل ← أمر بيع)"
+                      : "Min. 15% (Qualified / Quote → Order)"
                   }
                 />
               </div>
 
-              {/* Pipeline vs Target + Sales Pipeline Funnel */}
+              {/* Pipeline vs Target + Conversion Rate Trend (Mockup 1) + Quick Summary (Mockup 3) */}
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-                <div className="lg:col-span-2 rounded-2xl border border-border/70 bg-card p-6 shadow-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
                     <div>
                       <h3 className="font-display text-base font-bold text-foreground">
-                        {isAr ? "خط الأنابيب مقابل المستهدف" : "Pipeline vs. Assigned Target"}
+                        {isAr ? "خط الأنابيب مقابل المستهدف" : "Pipeline vs. Target"}
                       </h3>
                       <p className="text-xs text-muted-foreground">
-                        {bounds.labelEn} ·{" "}
-                        {isAr ? "نسبة التغطية الحالية:" : "Current Coverage:"}{" "}
-                        <span className="font-mono font-bold text-orange-600 dark:text-orange-400">
-                          {computed.coverage}×
-                        </span>
+                        {isAr ? "التغطية:" : "Coverage:"}{" "}
+                        <span className="font-mono font-bold text-orange-600">{computed.coverage}×</span>
                       </p>
                     </div>
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
                         computed.coverage >= 4
-                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                          : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                          ? "bg-emerald-500/15 text-emerald-600"
+                          : "bg-amber-500/15 text-amber-600"
                       }`}
                     >
-                      {computed.coverage >= 4 ? (
-                        <>
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          {isAr ? "فوق الحد الأدنى (≥ 4×)" : "Above Minimum (≥ 4×)"}
-                        </>
-                      ) : (
-                        <>
-                          <AlertTriangle className="h-3.5 w-3.5" />
-                          {isAr ? "أقل من 4× المطلوب" : "Below 4× Minimum"}
-                        </>
-                      )}
+                      {computed.coverage >= 4 ? "≥ 4× Met" : "< 4×"}
                     </span>
                   </div>
-
-                  <div className="mt-5 h-[240px] w-full">
+                  <div className="mt-4 h-[210px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={pipelineChartData} margin={{ top: 10, right: 16, left: -10, bottom: 0 }}>
+                      <BarChart data={pipelineChartData} margin={{ top: 10, right: 8, left: -16, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                        <XAxis
-                          dataKey="name"
-                          axisLine={false}
-                          tickLine={false}
-                          tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
-                        />
+                        <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 11 }} />
                         <YAxis
                           axisLine={false}
                           tickLine={false}
-                          tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
-                          tickFormatter={(val) => {
-                            if (val === 0) return "0";
-                            if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(1)}M`;
-                            return `$${(val / 1_000).toFixed(0)}k`;
-                          }}
+                          tick={{ fontSize: 11 }}
+                          tickFormatter={(v) => (v >= 1_000_000 ? `$${(v / 1_000_000).toFixed(1)}M` : `$${(v / 1000).toFixed(0)}k`)}
                         />
-                        <Tooltip
-                          formatter={(val: any) => [fmtMoney(Number(val)), isAr ? "القيمة" : "Value"]}
-                          contentStyle={{
-                            borderRadius: "12px",
-                            border: "1px solid hsl(var(--border))",
-                            backgroundColor: "hsl(var(--background))",
-                          }}
-                        />
-                        <Bar dataKey="value" radius={[10, 10, 0, 0]} maxBarSize={72}>
+                        <Tooltip formatter={(val: any) => fmtMoney(Number(val))} />
+                        <Bar dataKey="value" radius={[8, 8, 0, 0]} maxBarSize={56}>
                           {pipelineChartData.map((entry, idx) => (
                             <Cell key={idx} fill={entry.fill} />
                           ))}
@@ -1006,81 +898,68 @@ function KPIsManagementPage() {
                   </div>
                 </div>
 
-                {/* Sales Pipeline Funnel */}
+                {/* Conversion Rate Trend (Mockup 1) */}
                 <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-sm">
-                  <h3 className="font-display text-base font-bold text-foreground">
-                    {isAr ? "مسار تحويل المبيعات" : "Sales Pipeline Funnel"}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    {isAr ? "تدفق الفرص ومعدل التحويل (الهدف ≥ 15%)" : "Opportunity flow & conversion (Target ≥ 15%)"}
-                  </p>
-
-                  <div className="mt-5 space-y-3">
-                    {[
-                      {
-                        label: isAr ? "إجمالي العملاء المحتملين" : "Total Leads",
-                        count: computed.totalLeadsCount,
-                        color: "from-sky-500 to-blue-600",
-                        pct: 100,
-                      },
-                      {
-                        label: isAr ? "فرص مؤهلة" : "Qualified Opportunities",
-                        count: computed.qualifiedCount,
-                        color: "from-indigo-500 to-violet-600",
-                        pct:
-                          computed.totalLeadsCount > 0
-                            ? Math.round((computed.qualifiedCount / computed.totalLeadsCount) * 100)
-                            : 0,
-                      },
-                      {
-                        label: isAr ? "عروض أسعار / تفاوض" : "Proposals & Negotiation",
-                        count: computed.proposalCount,
-                        color: "from-amber-500 to-orange-500",
-                        pct:
-                          computed.totalLeadsCount > 0
-                            ? Math.round((computed.proposalCount / computed.totalLeadsCount) * 100)
-                            : 0,
-                      },
-                      {
-                        label: isAr ? "أوامر بيع مغلقة (فوز)" : "Won Sales Orders",
-                        count: computed.wonCount,
-                        color: "from-emerald-500 to-green-600",
-                        pct:
-                          computed.totalLeadsCount > 0
-                            ? Math.round((computed.wonCount / computed.totalLeadsCount) * 100)
-                            : 0,
-                      },
-                    ].map((stage) => (
-                      <div key={stage.label} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs font-semibold">
-                          <span className="text-foreground">{stage.label}</span>
-                          <span className="font-mono text-muted-foreground">
-                            {stage.count} ({stage.pct}%)
-                          </span>
-                        </div>
-                        <div className="h-3 w-full overflow-hidden rounded-full bg-secondary">
-                          <div
-                            className={`h-full rounded-full bg-gradient-to-r ${stage.color} transition-all duration-500`}
-                            style={{ width: `${Math.max(stage.pct, stage.count > 0 ? 8 : 0)}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="mt-5 flex items-center justify-between rounded-xl border border-border/70 bg-secondary/40 px-3.5 py-2.5">
-                    <span className="text-xs font-semibold text-muted-foreground">
-                      {isAr ? "التحويل (مؤهل ← فوز)" : "Conversion (Qualified → Won)"}
-                    </span>
-                    <span
-                      className={`font-mono text-sm font-extrabold ${
-                        computed.conversionRate >= 15
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-rose-600 dark:text-rose-400"
-                      }`}
-                    >
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-display text-base font-bold text-foreground">
+                        {isAr ? "اتجاه معدل التحويل" : "Conversion Rate Trend"}
+                      </h3>
+                      <p className="text-xs text-muted-foreground">
+                        {isAr ? "آخر 6 أشهر (الهدف ≥ 15%)" : "Last 6 months (Target ≥ 15%)"}
+                      </p>
+                    </div>
+                    <span className="font-display text-lg font-extrabold text-orange-600">
                       {computed.conversionRate}%
                     </span>
+                  </div>
+                  <div className="mt-4 h-[210px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={computed.conversionTrend} margin={{ top: 10, right: 8, left: -20, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id="convGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#f97316" stopOpacity={0.3} />
+                            <stop offset="95%" stopColor="#f97316" stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                        <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11 }} />
+                        <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11 }} tickFormatter={(v) => `${v}%`} />
+                        <Tooltip formatter={(val: any) => [`${val}%`, isAr ? "التحويل" : "Conversion"]} />
+                        <Area
+                          type="monotone"
+                          dataKey="rate"
+                          stroke="#f97316"
+                          strokeWidth={2.5}
+                          fillOpacity={1}
+                          fill="url(#convGrad)"
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+
+                {/* Quick Summary Card (Mockup 3) */}
+                <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-sm">
+                  <h3 className="font-display text-base font-bold text-foreground">
+                    {isAr ? `ملخص سريع (${bounds.labelAr})` : `Quick Summary (${bounds.labelEn})`}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {isAr ? "أهم الأرقام التشغيلية للفترة" : "Key operational figures for period"}
+                  </p>
+                  <div className="mt-4 space-y-3 text-xs">
+                    {[
+                      { label: isAr ? "إجمالي الإيرادات (فوز)" : "Total Revenue (Won)", val: fmtMoney(computed.wonValue), cls: "text-emerald-600" },
+                      { label: isAr ? "إجمالي خط الأنابيب" : "Total Pipeline", val: fmtMoney(computed.pipelineValue), cls: "text-sky-600" },
+                      { label: isAr ? "الفرص النشطة" : "Active Opportunities", val: String(computed.totalLeadsCount), cls: "text-orange-600" },
+                      { label: isAr ? "حسابات جديدة" : "New Accounts", val: String(computed.newAccountsCount), cls: "text-teal-600" },
+                      { label: isAr ? "اجتماعات وزيارات العملاء" : "Customer Meetings & Visits", val: String(computed.meetingsCount), cls: "text-purple-600" },
+                    ].map((row) => (
+                      <div key={row.label} className="flex items-center justify-between rounded-xl bg-secondary/40 px-3.5 py-2.5">
+                        <span className="font-medium text-muted-foreground">{row.label}</span>
+                        <span className={`font-mono text-sm font-extrabold ${row.cls}`}>{row.val}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -1097,38 +976,16 @@ function KPIsManagementPage() {
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-5">
                   {[
-                    {
-                      step: isAr ? "المستهدف" : "TARGET",
-                      sub: isAr ? "الهدف السنوي حسب القطاع" : "Annual target by sector",
-                      color: "bg-sky-500/10 text-sky-600 border-sky-500/25",
-                    },
-                    {
-                      step: "4×",
-                      sub: isAr ? "الحد الأدنى لتغطية الفرص" : "Pipeline coverage minimum",
-                      color: "bg-orange-500/10 text-orange-600 border-orange-500/25",
-                    },
-                    {
-                      step: isAr ? "النشاط" : "ACTIVITY",
-                      sub: isAr ? "اجتماعات العملاء وأنشطة ERP" : "Customer meetings + ERP activities",
-                      color: "bg-teal-500/10 text-teal-600 border-teal-500/25",
-                    },
-                    {
-                      step: "NPI",
-                      sub: isAr ? "البيع المتقاطع والحلول الجديدة" : "Cross-sell + new solutions",
-                      color: "bg-purple-500/10 text-purple-600 border-purple-500/25",
-                    },
-                    {
-                      step: isAr ? "أمر البيع" : "ORDER",
-                      sub: isAr ? "التحويل إلى أمر بيع فعلي" : "Conversion to sales order",
-                      color: "bg-emerald-500/10 text-emerald-600 border-emerald-500/25",
-                    },
+                    { step: isAr ? "المستهدف" : "TARGET", sub: isAr ? "الهدف السنوي حسب القطاع" : "Annual target by sector", color: "bg-sky-500/10 text-sky-600 border-sky-500/25" },
+                    { step: "4×", sub: isAr ? "الحد الأدنى لتغطية الفرص" : "Pipeline coverage minimum", color: "bg-orange-500/10 text-orange-600 border-orange-500/25" },
+                    { step: isAr ? "النشاط" : "ACTIVITY", sub: isAr ? "اجتماعات العملاء وأنشطة ERP" : "Customer meetings + ERP activities", color: "bg-teal-500/10 text-teal-600 border-teal-500/25" },
+                    { step: "NPI", sub: isAr ? "البيع المتقاطع والحلول الجديدة" : "Cross-sell + new solutions", color: "bg-purple-500/10 text-purple-600 border-purple-500/25" },
+                    { step: isAr ? "أمر البيع" : "ORDER", sub: isAr ? "التحويل إلى أمر بيع فعلي" : "Conversion to sales order", color: "bg-emerald-500/10 text-emerald-600 border-emerald-500/25" },
                   ].map((item, idx) => (
                     <div key={item.step} className="relative flex items-center gap-2">
                       <div className={`flex-1 rounded-xl border p-3 ${item.color}`}>
                         <div className="font-display text-sm font-extrabold">{item.step}</div>
-                        <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">
-                          {item.sub}
-                        </div>
+                        <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">{item.sub}</div>
                       </div>
                       {idx < 4 && (
                         <ArrowRight className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block rtl:rotate-180" />
@@ -1168,29 +1025,17 @@ function KPIsManagementPage() {
                             <td className="py-3 pe-3 font-semibold text-foreground">{row.sector}</td>
                             <td className="py-3 px-3 text-end font-mono">{fmtMoney(row.target)}</td>
                             <td className="py-3 px-3 text-end font-mono">{fmtMoney(row.pipeline)}</td>
-                            <td
-                              className={`py-3 px-3 text-end font-mono font-bold ${
-                                row.coverage >= 4 ? "text-emerald-600" : "text-amber-600"
-                              }`}
-                            >
+                            <td className={`py-3 px-3 text-end font-mono font-bold ${row.coverage >= 4 ? "text-emerald-600" : "text-amber-600"}`}>
                               {row.coverage}×
                             </td>
                             <td className="py-3 px-3 text-end font-mono">{row.conversion}%</td>
                             <td className="py-3 ps-3 text-end">
                               <span
                                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                                  row.coverage >= 4
-                                    ? "bg-emerald-500/15 text-emerald-600"
-                                    : "bg-amber-500/15 text-amber-600"
+                                  row.coverage >= 4 ? "bg-emerald-500/15 text-emerald-600" : "bg-amber-500/15 text-amber-600"
                                 }`}
                               >
-                                {row.coverage >= 4
-                                  ? isAr
-                                    ? "على المسار"
-                                    : "On Track"
-                                  : isAr
-                                    ? "يحتاج متابعة"
-                                    : "At Risk"}
+                                {row.coverage >= 4 ? (isAr ? "على المسار" : "On Track") : isAr ? "يحتاج متابعة" : "At Risk"}
                               </span>
                             </td>
                           </tr>
@@ -1200,16 +1045,12 @@ function KPIsManagementPage() {
                   </table>
                 </div>
 
-                {/* Recent Activities */}
                 <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-sm">
                   <div className="flex items-center justify-between">
                     <h3 className="font-display text-base font-bold text-foreground">
                       {isAr ? "أحدث الأنشطة البيعية" : "Recent Sales Activities"}
                     </h3>
-                    <Link
-                      to="/admin/activities"
-                      className="text-xs font-semibold text-orange-600 hover:underline"
-                    >
+                    <Link to="/admin/activities" className="text-xs font-semibold text-orange-600 hover:underline">
                       {isAr ? "عرض الكل" : "View All"}
                     </Link>
                   </div>
@@ -1222,10 +1063,7 @@ function KPIsManagementPage() {
                       computed.recentActivities.map((act) => {
                         const Icon = actIconMap[act.type] || Calendar;
                         return (
-                          <div
-                            key={act.id}
-                            className="flex items-start gap-3 rounded-xl border border-border/60 bg-secondary/25 p-3"
-                          >
+                          <div key={act.id} className="flex items-start gap-3 rounded-xl border border-border/60 bg-secondary/25 p-3">
                             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600">
                               <Icon className="h-4 w-4" />
                             </div>
@@ -1247,7 +1085,22 @@ function KPIsManagementPage() {
             </div>
           )}
 
-          {/* TAB 2: EMPLOYEE SCORECARD */}
+          {/* 2. SALES TARGETS */}
+          {tab === "targets" && (
+            <SalesTargetsTab
+              isAr={isAr}
+              salesStaff={salesStaff}
+              h1Target={computed.h1Target}
+              h2Target={computed.h2Target}
+              h1Pct={computed.h1Pct}
+              h2Pct={computed.h2Pct}
+              wonValue={computed.wonValue}
+              pipelineValue={computed.pipelineValue}
+              onSaved={() => refetch()}
+            />
+          )}
+
+          {/* 3. EMPLOYEE SCORECARD */}
           {tab === "scorecard" && (
             <div className="mt-6 space-y-4 animate-in fade-in duration-300">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1296,38 +1149,22 @@ function KPIsManagementPage() {
                           </td>
                           <td className="py-3 px-3 text-end font-mono">{fmtMoney(row.target)}</td>
                           <td className="py-3 px-3 text-end font-mono">{fmtMoney(row.pipeline)}</td>
-                          <td
-                            className={`py-3 px-3 text-end font-mono font-bold ${
-                              row.coverage >= 4 ? "text-emerald-600" : "text-amber-600"
-                            }`}
-                          >
+                          <td className={`py-3 px-3 text-end font-mono font-bold ${row.coverage >= 4 ? "text-emerald-600" : "text-amber-600"}`}>
                             {row.coverage}×
                           </td>
                           <td className="py-3 px-3 text-end font-mono font-semibold text-emerald-600">
                             {fmtMoney(row.won)}
                           </td>
-                          <td
-                            className={`py-3 px-3 text-end font-mono font-bold ${
-                              row.conversion >= 15 ? "text-emerald-600" : "text-rose-600"
-                            }`}
-                          >
+                          <td className={`py-3 px-3 text-end font-mono font-bold ${row.conversion >= 15 ? "text-emerald-600" : "text-rose-600"}`}>
                             {row.conversion}%
                           </td>
-                          <td
-                            className={`py-3 px-3 text-end font-mono font-bold ${
-                              row.crmInputs >= 20 ? "text-emerald-600" : "text-amber-600"
-                            }`}
-                          >
+                          <td className={`py-3 px-3 text-end font-mono font-bold ${row.crmInputs >= 20 ? "text-emerald-600" : "text-amber-600"}`}>
                             {row.crmInputs}
                           </td>
                           <td className="py-3 px-3 text-end font-mono">{row.attendanceRate}%</td>
-                          <td className="py-3 px-3 text-end font-mono font-extrabold">
-                            {row.overallScore}%
-                          </td>
+                          <td className="py-3 px-3 text-end font-mono font-extrabold">{row.overallScore}%</td>
                           <td className="py-3 ps-3 pe-4 text-end">
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${rMeta.bg} ${rMeta.color} ${rMeta.border}`}
-                            >
+                            <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${rMeta.bg} ${rMeta.color} ${rMeta.border}`}>
                               {row.rating}/5 · {isAr ? rMeta.titleAr : rMeta.titleEn}
                             </span>
                           </td>
@@ -1340,7 +1177,50 @@ function KPIsManagementPage() {
             </div>
           )}
 
-          {/* TAB 3: GENERAL PERFORMANCE & CONDUCT */}
+          {/* 4. WEEKLY PRODUCTIVITY */}
+          {tab === "productivity" && (
+            <WeeklyProductivityTab
+              isAr={isAr}
+              activities={data?.activities ?? []}
+              leads={data?.leads ?? []}
+              employeeRows={computed.employeeRows}
+            />
+          )}
+
+          {/* 5. PIPELINE & CONVERSION */}
+          {tab === "pipeline" && (
+            <PipelineConversionTab
+              isAr={isAr}
+              sectorRows={computed.sectorRows}
+              leads={computed.filteredLeads}
+              conversionRate={computed.conversionRate}
+              qualifiedCount={computed.qualifiedCount}
+              proposalCount={computed.proposalCount}
+              wonCount={computed.wonCount}
+            />
+          )}
+
+          {/* 6. NPI & NEW ACCOUNTS */}
+          {tab === "npi" && (
+            <NpiNewAccountsTab
+              isAr={isAr}
+              projects={computed.filteredProjects}
+              leads={data?.leads ?? []}
+              year={currentYear}
+            />
+          )}
+
+          {/* 7. LEARNING & DEVELOPMENT */}
+          {tab === "learning" && (
+            <LearningDevelopmentTab
+              isAr={isAr}
+              salesStaff={salesStaff}
+              evalStore={evalStore}
+              onPersist={persistEvals}
+            />
+          )}
+
+          {/* 8. GENERAL PERFORMANCE & CONDUCT */}
           {tab === "general" && (
             <div className="mt-6 space-y-5 animate-in fade-in duration-300">
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
@@ -1369,7 +1249,6 @@ function KPIsManagementPage() {
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {/* Auto Attendance Card */}
                 <div className="rounded-2xl border border-sky-500/30 bg-card p-4 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="rounded-lg bg-sky-500/10 px-2.5 py-1 text-[11px] font-bold text-sky-600">
@@ -1390,62 +1269,13 @@ function KPIsManagementPage() {
 
                 {(
                   [
-                    {
-                      field: "behavior",
-                      badge: isAr ? "دائماً" : "Always",
-                      titleEn: "Behavior & Professionalism",
-                      titleAr: "السلوك والاحترافية",
-                      descEn: "Respectful, ethical conduct with clients & team",
-                      descAr: "التعامل الأخلاقي والمهني مع العملاء والزملاء",
-                    },
-                    {
-                      field: "appearance",
-                      badge: isAr ? "يومياً" : "Daily",
-                      titleEn: "Appearance",
-                      titleAr: "المظهر العام",
-                      descEn: "Professional dress code internally & at client sites",
-                      descAr: "الالتزام بالزي المهني داخل الشركة وفي المواقع",
-                    },
-                    {
-                      field: "deadlines",
-                      badge: "100%",
-                      titleEn: "Meeting Deadlines",
-                      titleAr: "الالتزام بالمواعيد النهائية",
-                      descEn: "Reports, quotations & follow-ups delivered on time",
-                      descAr: "تسليم التقارير والعروض والمتابعات في موعدها",
-                    },
-                    {
-                      field: "teamwork",
-                      badge: isAr ? "نشط" : "Active",
-                      titleEn: "Teamwork & Communication",
-                      titleAr: "العمل الجماعي والتواصل",
-                      descEn: "Timely responses & support across sales/tech/ops",
-                      descAr: "الاستجابة السريعة والدعم بين الفرق",
-                    },
-                    {
-                      field: "policy",
-                      badge: isAr ? "كامل" : "Full",
-                      titleEn: "Policy Compliance",
-                      titleAr: "الامتثال للسياسات",
-                      descEn: "Company policies, HSE rules, expense & approvals",
-                      descAr: "سياسات الشركة والسلامة وإجراءات الموافقة",
-                    },
-                    {
-                      field: "responsiveness",
-                      badge: "≤ 24h",
-                      titleEn: "Customer Responsiveness",
-                      titleAr: "سرعة الاستجابة للعملاء",
-                      descEn: "Acknowledge customer requests within 1 working day",
-                      descAr: "الرد على طلبات العملاء خلال يوم عمل واحد",
-                    },
-                    {
-                      field: "initiative",
-                      badge: isAr ? "استباقي" : "Proactive",
-                      titleEn: "Initiative & Ownership",
-                      titleAr: "المبادرة وتحمل المسؤولية",
-                      descEn: "Takes ownership of client issues through resolution",
-                      descAr: "تبني مشاكل العملاء ومتابعتها حتى الحل",
-                    },
+                    { field: "behavior", badge: isAr ? "دائماً" : "Always", titleEn: "Behavior & Professionalism", titleAr: "السلوك والاحترافية", descEn: "Respectful, ethical conduct with clients & team", descAr: "التعامل الأخلاقي والمهني مع العملاء والزملاء" },
+                    { field: "appearance", badge: isAr ? "يومياً" : "Daily", titleEn: "Appearance", titleAr: "المظهر العام", descEn: "Professional dress code internally & at client sites", descAr: "الالتزام بالزي المهني داخل الشركة وفي المواقع" },
+                    { field: "deadlines", badge: "100%", titleEn: "Meeting Deadlines", titleAr: "الالتزام بالمواعيد النهائية", descEn: "Reports, quotations & follow-ups delivered on time", descAr: "تسليم التقارير والعروض والمتابعات في موعدها" },
+                    { field: "teamwork", badge: isAr ? "نشط" : "Active", titleEn: "Teamwork & Communication", titleAr: "العمل الجماعي والتواصل", descEn: "Timely responses & support across sales/tech/ops", descAr: "الاستجابة السريعة والدعم بين الفرق" },
+                    { field: "policy", badge: isAr ? "كامل" : "Full", titleEn: "Policy Compliance", titleAr: "الامتثال للسياسات", descEn: "Company policies, HSE rules, expense & approvals", descAr: "سياسات الشركة والسلامة وإجراءات الموافقة" },
+                    { field: "responsiveness", badge: "≤ 24h", titleEn: "Customer Responsiveness", titleAr: "سرعة الاستجابة للعملاء", descEn: "Acknowledge customer requests within 1 working day", descAr: "الرد على طلبات العملاء خلال يوم عمل واحد" },
+                    { field: "initiative", badge: isAr ? "استباقي" : "Proactive", titleEn: "Initiative & Ownership", titleAr: "المبادرة وتحمل المسؤولية", descEn: "Takes ownership of client issues through resolution", descAr: "تبني مشاكل العملاء ومتابعتها حتى الحل" },
                   ] as const
                 ).map((item) => {
                   const val = currentGeneral[item.field];
@@ -1498,10 +1328,18 @@ function KPIsManagementPage() {
             </div>
           )}
 
-          {/* TAB 4: DIRECTOR EVALUATION */}
+          {/* 9. QUARTERLY REVIEW */}
+          {tab === "quarterly" && (
+            <QuarterlyReviewTab
+              isAr={isAr}
+              periodLabel={isAr ? bounds.labelAr : bounds.labelEn}
+              computed={computed}
+            />
+          )}
+
+          {/* 10. DIRECTOR EVALUATION */}
           {tab === "director" && (
             <div className="mt-6 space-y-6 animate-in fade-in duration-300">
-              {/* 5-Tier Scale Reference */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-5">
                 {([1, 2, 3, 4, 5] as const).map((level) => {
                   const meta = RATING_META[level];
@@ -1545,7 +1383,6 @@ function KPIsManagementPage() {
                 })}
               </div>
 
-              {/* Employee Director Review Form */}
               <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/60 pb-4">
                   <div>
