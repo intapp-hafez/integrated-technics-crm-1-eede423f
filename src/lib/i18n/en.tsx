@@ -81,6 +81,7 @@ export const en = {
   backToLogin: "Back to login",
   kpis: "KPIs",
   kpisSetup: "KPIs Setup",
+  kpisManagement: "KPIs Management",
   today: "Today",
   thisWeek: "This week",
   thisMonth: "This month",

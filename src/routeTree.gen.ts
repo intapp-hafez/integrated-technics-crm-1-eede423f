@@ -68,6 +68,7 @@ import { Route as AdminOffersRouteImport } from './routes/admin.offers'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
 import { Route as AdminManagersRouteImport } from './routes/admin.managers'
 import { Route as AdminLeadsRouteImport } from './routes/admin.leads'
+import { Route as AdminKpisManagementRouteImport } from './routes/admin.kpis-management'
 import { Route as AdminKpisRouteImport } from './routes/admin.kpis'
 import { Route as AdminInactiveStaffRouteImport } from './routes/admin.inactive-staff'
 import { Route as AdminHistoryRouteImport } from './routes/admin.history'
@@ -405,6 +406,11 @@ const AdminLeadsRoute = AdminLeadsRouteImport.update({
   path: '/leads',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminKpisManagementRoute = AdminKpisManagementRouteImport.update({
+  id: '/kpis-management',
+  path: '/kpis-management',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminKpisRoute = AdminKpisRouteImport.update({
   id: '/kpis',
   path: '/kpis',
@@ -635,6 +641,7 @@ export interface FileRoutesByFullPath {
   '/admin/history': typeof AdminHistoryRoute
   '/admin/inactive-staff': typeof AdminInactiveStaffRoute
   '/admin/kpis': typeof AdminKpisRoute
+  '/admin/kpis-management': typeof AdminKpisManagementRoute
   '/admin/leads': typeof AdminLeadsRouteWithChildren
   '/admin/managers': typeof AdminManagersRouteWithChildren
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
@@ -730,6 +737,7 @@ export interface FileRoutesByTo {
   '/admin/history': typeof AdminHistoryRoute
   '/admin/inactive-staff': typeof AdminInactiveStaffRoute
   '/admin/kpis': typeof AdminKpisRoute
+  '/admin/kpis-management': typeof AdminKpisManagementRoute
   '/admin/leads': typeof AdminLeadsRouteWithChildren
   '/admin/managers': typeof AdminManagersRouteWithChildren
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
@@ -829,6 +837,7 @@ export interface FileRoutesById {
   '/admin/history': typeof AdminHistoryRoute
   '/admin/inactive-staff': typeof AdminInactiveStaffRoute
   '/admin/kpis': typeof AdminKpisRoute
+  '/admin/kpis-management': typeof AdminKpisManagementRoute
   '/admin/leads': typeof AdminLeadsRouteWithChildren
   '/admin/managers': typeof AdminManagersRouteWithChildren
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
@@ -931,6 +940,7 @@ export interface FileRouteTypes {
     | '/admin/history'
     | '/admin/inactive-staff'
     | '/admin/kpis'
+    | '/admin/kpis-management'
     | '/admin/leads'
     | '/admin/managers'
     | '/admin/notifications'
@@ -1026,6 +1036,7 @@ export interface FileRouteTypes {
     | '/admin/history'
     | '/admin/inactive-staff'
     | '/admin/kpis'
+    | '/admin/kpis-management'
     | '/admin/leads'
     | '/admin/managers'
     | '/admin/notifications'
@@ -1124,6 +1135,7 @@ export interface FileRouteTypes {
     | '/admin/history'
     | '/admin/inactive-staff'
     | '/admin/kpis'
+    | '/admin/kpis-management'
     | '/admin/leads'
     | '/admin/managers'
     | '/admin/notifications'
@@ -1631,6 +1643,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminLeadsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/kpis-management': {
+      id: '/admin/kpis-management'
+      path: '/kpis-management'
+      fullPath: '/admin/kpis-management'
+      preLoaderRoute: typeof AdminKpisManagementRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/kpis': {
       id: '/admin/kpis'
       path: '/kpis'
@@ -2016,6 +2035,7 @@ interface AdminRouteChildren {
   AdminHistoryRoute: typeof AdminHistoryRoute
   AdminInactiveStaffRoute: typeof AdminInactiveStaffRoute
   AdminKpisRoute: typeof AdminKpisRoute
+  AdminKpisManagementRoute: typeof AdminKpisManagementRoute
   AdminLeadsRoute: typeof AdminLeadsRouteWithChildren
   AdminManagersRoute: typeof AdminManagersRouteWithChildren
   AdminNotificationsRoute: typeof AdminNotificationsRouteWithChildren
@@ -2044,6 +2064,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminHistoryRoute: AdminHistoryRoute,
   AdminInactiveStaffRoute: AdminInactiveStaffRoute,
   AdminKpisRoute: AdminKpisRoute,
+  AdminKpisManagementRoute: AdminKpisManagementRoute,
   AdminLeadsRoute: AdminLeadsRouteWithChildren,
   AdminManagersRoute: AdminManagersRouteWithChildren,
   AdminNotificationsRoute: AdminNotificationsRouteWithChildren,

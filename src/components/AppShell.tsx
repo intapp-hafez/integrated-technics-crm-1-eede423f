@@ -36,6 +36,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   BarChart3,
+  Target,
 } from "lucide-react";
 import logo from "@/assets/logo.png";
 import { LangToggle, useI18n } from "@/lib/i18n";
@@ -75,6 +76,7 @@ const adminNav: NavItem[] = [
   { to: "/admin/email-inbox", icon: Inbox, key: "emailInbox" as any },
   { to: "/admin/security", icon: ShieldCheck, key: "securityCenter" as any },
   { to: "/admin/settings", icon: Settings, key: "settings" },
+  { to: "/admin/kpis-management", icon: Target, key: "kpisManagement" as any },
   { to: "/admin/kpis", icon: Settings, key: "kpisSetup" as any },
   { to: "/admin/todo", icon: ListTodo, key: "toDoList" as any },
 ];

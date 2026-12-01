@@ -83,6 +83,7 @@ export const ar: Dict = {
   backToLogin: "العودة لتسجيل الدخول",
   kpis: "المؤشرات الرئيسية",
   kpisSetup: "إعدادات مؤشرات الأداء",
+  kpisManagement: "إدارة مؤشرات الأداء",
   today: "اليوم",
   thisWeek: "هذا الأسبوع",
   thisMonth: "هذا الشهر",
