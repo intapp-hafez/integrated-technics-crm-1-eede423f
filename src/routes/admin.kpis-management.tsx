@@ -135,13 +135,19 @@ function KPIsManagementPage() {
         await Promise.all([
           supabase
             .from("leads")
-            .select("id, company_en, company_ar, value, status, owner_id, project_id, created_at, updated_at"),
+            .select("id, company_en, company_ar, value, status, owner_id, project_id, created_at, updated_at")
+            .order("created_at", { ascending: false })
+            .limit(5000),
           supabase
             .from("projects")
-            .select("id, name_en, name_ar, category_en, category_ar, client_id, client_name, budget, offered_value, manager_id, created_at"),
+            .select("id, name_en, name_ar, category_en, category_ar, client_id, client_name, budget, offered_value, manager_id, created_at")
+            .order("created_at", { ascending: false })
+            .limit(5000),
           supabase
             .from("activities")
-            .select("id, title_en, title_ar, type, status, approval_status, owner_id, due_date, created_at"),
+            .select("id, title_en, title_ar, type, status, approval_status, owner_id, due_date, created_at")
+            .order("created_at", { ascending: false })
+            .limit(5000),
           supabase
             .from("profiles")
             .select(

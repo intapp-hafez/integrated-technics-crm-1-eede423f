@@ -316,11 +316,13 @@ export function WeeklyProductivityTab({
   const sevenDaysDate = sevenDaysAgo.slice(0, 10);
   const todayDate = new Date().toISOString().slice(0, 10);
 
-  const weekActs = activities.filter(
+  const weekActsRaw = activities.filter(
     (a) =>
       a.created_at >= sevenDaysAgo ||
       (a.due_date && a.due_date >= sevenDaysDate && a.due_date <= todayDate),
   );
+  const usingPeriodFallback = weekActsRaw.length === 0 && activities.length > 0;
+  const weekActs = usingPeriodFallback ? activities : weekActsRaw;
 
   const normType = (t?: string) => (t || "").toLowerCase();
   const meetingsCount = weekActs.filter((a) => normType(a.type) === "meeting").length;
@@ -367,7 +369,13 @@ export function WeeklyProductivityTab({
         {/* Customer-Facing Output (This Week) Donut */}
         <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-sm">
           <h3 className="font-display text-base font-bold text-foreground">
-            {isAr ? "المخرجات الموجهة للعملاء (هذا الأسبوع)" : "Customer-Facing Output (This Week)"}
+            {usingPeriodFallback
+              ? isAr
+                ? "المخرجات الموجهة للعملاء (الفترة)"
+                : "Customer-Facing Output (Period)"
+              : isAr
+                ? "المخرجات الموجهة للعملاء (هذا الأسبوع)"
+                : "Customer-Facing Output (This Week)"}
           </h3>
           <p className="text-xs text-muted-foreground">
             {isAr ? "اجتماعات فعالة، زيارات ميدانية، وأنشطة CRM" : "Effective meetings, site visits & ERP activities"}
