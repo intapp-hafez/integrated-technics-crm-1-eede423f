@@ -11,6 +11,7 @@ interface Props {
   accent?: "primary" | "info" | "success" | "warning" | "danger" | "purple";
   variant?: "dark" | "light" | "gradient";
   comparisonText?: string;
+  compact?: boolean;
 }
 
 const gradientThemes = {
@@ -248,6 +249,7 @@ export function KpiCard({
   accent = "primary",
   variant = "gradient",
   comparisonText,
+  compact = false,
 }: Props) {
   const theme =
     variant === "gradient"
@@ -262,7 +264,7 @@ export function KpiCard({
 
   return (
     <div
-      className={`group relative flex flex-col justify-between h-full overflow-hidden rounded-2xl border p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${theme.card}`}
+      className={`group relative flex flex-col justify-between h-full overflow-hidden rounded-2xl border ${compact ? "p-3.5" : "p-5"} transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${theme.card}`}
     >
       {/* Top accent bar (hidden or subtle for gradient mode) */}
       {variant !== "gradient" && (
@@ -273,7 +275,7 @@ export function KpiCard({
 
       {/* Decorative watermark icon in bottom-right corner */}
       {WatermarkIcon && (
-        <div className={`pointer-events-none absolute -bottom-3 -end-3 h-24 w-24 transition-transform duration-300 group-hover:scale-110 ${theme.watermarkColor}`}>
+        <div className={`pointer-events-none absolute -bottom-2 -end-2 ${compact ? "h-16 w-16" : "h-24 w-24"} transition-transform duration-300 group-hover:scale-110 ${theme.watermarkColor}`}>
           <WatermarkIcon className="h-full w-full stroke-[1.2]" />
         </div>
       )}
@@ -284,26 +286,26 @@ export function KpiCard({
       />
 
       <div className="relative z-10">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <div
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 ${theme.iconBg}`}
+              className={`flex ${compact ? "h-7 w-7 rounded-lg" : "h-9 w-9 rounded-xl"} shrink-0 items-center justify-center transition-transform duration-200 group-hover:scale-105 ${theme.iconBg}`}
             >
-              <Icon className="h-4.5 w-4.5" />
+              <Icon className={compact ? "h-3.5 w-3.5" : "h-4.5 w-4.5"} />
             </div>
-            <p className={`text-[11px] font-black uppercase tracking-wider ${theme.label}`}>
+            <p className={`${compact ? "text-[10px]" : "text-[11px]"} font-black uppercase tracking-wider truncate ${theme.label}`}>
               {label}
             </p>
           </div>
         </div>
 
-        <p className={`mt-3 font-display text-3xl sm:text-4xl font-extrabold tracking-tight ${theme.value}`}>
+        <p className={`${compact ? "mt-2 text-2xl" : "mt-3 text-3xl sm:text-4xl"} font-display font-extrabold tracking-tight truncate ${theme.value}`}>
           {value}
         </p>
       </div>
 
       {(typeof delta === "number" || subText) && (
-        <div className={`relative z-10 mt-4 pt-3 border-t ${theme.borderDivider}`}>
+        <div className={`relative z-10 ${compact ? "mt-2.5 pt-2" : "mt-4 pt-3"} border-t ${theme.borderDivider}`}>
           {typeof delta === "number" && (
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               <span
@@ -324,7 +326,7 @@ export function KpiCard({
             </div>
           )}
           {subText && (
-            <div className={`text-xs font-medium leading-normal ${theme.subText}`}>
+            <div className={`${compact ? "text-[11px]" : "text-xs"} font-medium leading-snug ${theme.subText}`}>
               {subText}
             </div>
           )}

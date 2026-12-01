@@ -742,8 +742,9 @@ function KPIsManagementPage() {
           {tab === "overview" && (
             <div className="mt-6 space-y-6 animate-in fade-in duration-300">
               {/* 8 Gradient KPI Cards */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <KpiCard
+                  compact
                   label={isAr ? "تغطية خط الأنابيب" : "Pipeline Coverage"}
                   value={`${computed.coverage}×`}
                   icon={Layers}
@@ -762,6 +763,7 @@ function KPIsManagementPage() {
                 />
 
                 <KpiCard
+                  compact
                   label={isAr ? "توزيع الهدف H1 / H2" : "H1 / H2 Target"}
                   value={`H1: ${computed.h1Pct}% | H2: ${computed.h2Pct}%`}
                   icon={Target}
@@ -775,6 +777,7 @@ function KPIsManagementPage() {
                 />
 
                 <KpiCard
+                  compact
                   label={isAr ? "حسابات جديدة" : "New Accounts"}
                   value={String(computed.newAccountsCount)}
                   icon={Building2}
@@ -788,6 +791,7 @@ function KPIsManagementPage() {
                 />
 
                 <KpiCard
+                  compact
                   label={isAr ? "الإنتاجية الأسبوعية" : "Weekly Productivity"}
                   value={String(computed.weeklyProductivity)}
                   icon={Zap}
@@ -801,6 +805,7 @@ function KPIsManagementPage() {
                 />
 
                 <KpiCard
+                  compact
                   label={isAr ? "النمو الأفقي (NPI)" : "NPI / Horizontal Growth"}
                   value={String(computed.npiCount)}
                   icon={Sparkles}
@@ -814,6 +819,7 @@ function KPIsManagementPage() {
                 />
 
                 <KpiCard
+                  compact
                   label={isAr ? "التعلم والتطوير" : "Learning & Development"}
                   value={`${computed.ldRate}%`}
                   icon={GraduationCap}
@@ -827,6 +833,7 @@ function KPIsManagementPage() {
                 />
 
                 <KpiCard
+                  compact
                   label={isAr ? "إدخالات CRM والالتزام" : "CRM & Reporting"}
                   value={`${computed.weeklyCrmInputs} / wk`}
                   icon={Database}
@@ -840,6 +847,7 @@ function KPIsManagementPage() {
                 />
 
                 <KpiCard
+                  compact
                   label={isAr ? "معدل التحويل" : "Conversion Rate"}
                   value={`${computed.conversionRate}%`}
                   icon={TrendingUp}
