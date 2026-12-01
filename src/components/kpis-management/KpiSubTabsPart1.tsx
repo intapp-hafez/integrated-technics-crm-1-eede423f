@@ -247,7 +247,9 @@ export function SalesTargetsTab({
             </tr>
           </thead>
           <tbody className="divide-y divide-border/50">
-            {salesStaff.map((emp) => {
+            {salesStaff
+              .filter((emp) => emp.role !== "manager")
+              .map((emp) => {
               const ed = edits[emp.id];
               const q1 = Number(ed ? ed.q1 : emp.q1_target || 0);
               const q2 = Number(ed ? ed.q2 : emp.q2_target || 0);

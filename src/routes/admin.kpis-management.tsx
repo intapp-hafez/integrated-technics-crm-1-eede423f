@@ -173,10 +173,15 @@ function KPIsManagementPage() {
     const roleMap = new Map<string, string>();
     for (const r of data.roles) roleMap.set(r.user_id, r.role);
 
-    return data.profiles.filter((p) => {
-      const role = roleMap.get(p.user_id);
-      return p.active !== false && role !== "admin";
-    });
+    return data.profiles
+      .filter((p) => {
+        const role = roleMap.get(p.user_id);
+        return p.active !== false && role !== "admin";
+      })
+      .map((p) => ({
+        ...p,
+        role: roleMap.get(p.user_id) || "employee",
+      }));
   }, [data]);
 
   useEffect(() => {
