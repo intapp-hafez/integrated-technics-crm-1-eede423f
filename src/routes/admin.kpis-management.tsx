@@ -176,7 +176,7 @@ function KPIsManagementPage() {
     return data.profiles
       .filter((p) => {
         const role = roleMap.get(p.user_id);
-        return p.active !== false && role !== "admin";
+        return p.active !== false && role !== "admin" && role !== "manager";
       })
       .map((p) => ({
         ...p,
