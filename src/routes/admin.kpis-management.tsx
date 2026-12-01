@@ -294,14 +294,27 @@ function KPIsManagementPage() {
       (p) => p.created_at >= startIso && p.created_at < endIso,
     ).length;
 
-    const sevenDaysAgo = new Date(Date.now() - 7 * 86400_000).toISOString();
+    const isCustomerFacing = (t?: string) => {
+      const s = (t || "").toLowerCase();
+      return s === "meeting" || s === "site visit" || s === "visit" || s === "inspection";
+    };
+
+    const sevenDaysAgoDate = new Date(Date.now() - 7 * 86400_000);
+    const sevenDaysAgo = sevenDaysAgoDate.toISOString();
+    const sevenDaysDate = sevenDaysAgo.slice(0, 10);
+    const todayDate = new Date().toISOString().slice(0, 10);
+
+    const isInLast7Days = (a: any) =>
+      a.created_at >= sevenDaysAgo ||
+      (a.due_date && a.due_date >= sevenDaysDate && a.due_date <= todayDate);
+
     const recentWeekActivities = data.activities.filter(
       (a) =>
-        a.created_at >= sevenDaysAgo &&
+        isInLast7Days(a) &&
         (employeeFilter === "all" || a.owner_id === employeeFilter),
     );
     const customerFacingWeek = recentWeekActivities.filter((a) =>
-      ["meeting", "visit"].includes(a.type),
+      isCustomerFacing(a.type),
     ).length;
     const recentWeekLeads = data.leads.filter(
       (l) =>
@@ -440,13 +453,13 @@ function KPIsManagementPage() {
         const empCov = empTarget > 0 ? Number((empPipeline / empTarget).toFixed(2)) : 0;
 
         const empWeekActs = data.activities.filter(
-          (a) => a.owner_id === emp.id && a.created_at >= sevenDaysAgo,
+          (a) => a.owner_id === emp.id && isInLast7Days(a),
         );
         const empWeekLeads = data.leads.filter(
           (l) => l.owner_id === emp.id && l.created_at >= sevenDaysAgo,
         );
         const empCrmInputs = empWeekActs.length + empWeekLeads.length;
-        const empCustFacing = empWeekActs.filter((a) => ["meeting", "visit"].includes(a.type)).length;
+        const empCustFacing = empWeekActs.filter((a) => isCustomerFacing(a.type)).length;
 
         const empAtt = data.attendance.filter((at) => at.profile_id === emp.id);
         const presentAtt = empAtt.filter((at) => at.status === "present").length;
@@ -503,7 +516,7 @@ function KPIsManagementPage() {
       proposalCount: filteredLeads.filter((l) => ["proposal", "negotiation", "won"].includes(l.status)).length,
       wonCount: wonLeads.length,
       totalLeadsCount: filteredLeads.length,
-      meetingsCount: filteredActivities.filter((a) => a.type === "meeting" || a.type === "visit").length,
+      meetingsCount: filteredActivities.filter((a) => isCustomerFacing(a.type)).length,
       filteredLeads,
       filteredActivities,
       filteredProjects,
@@ -612,6 +625,8 @@ function KPIsManagementPage() {
     call: Phone,
     meeting: Calendar,
     visit: MapPin,
+    "site visit": MapPin,
+    inspection: MapPin,
     email: Mail,
   };
 
@@ -1076,7 +1091,7 @@ function KPIsManagementPage() {
                       </p>
                     ) : (
                       computed.recentActivities.map((act) => {
-                        const Icon = actIconMap[act.type] || Calendar;
+                        const Icon = actIconMap[(act.type || "").toLowerCase()] || Calendar;
                         return (
                           <div key={act.id} className="flex items-start gap-3 rounded-xl border border-border/60 bg-secondary/25 p-3">
                             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600">
@@ -1196,8 +1211,8 @@ function KPIsManagementPage() {
           {tab === "productivity" && (
             <WeeklyProductivityTab
               isAr={isAr}
-              activities={data?.activities ?? []}
-              leads={data?.leads ?? []}
+              activities={computed.filteredActivities}
+              leads={computed.filteredLeads}
               employeeRows={computed.employeeRows}
             />
           )}

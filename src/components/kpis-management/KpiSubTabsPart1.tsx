@@ -313,11 +313,25 @@ export function WeeklyProductivityTab({
   employeeRows: any[];
 }) {
   const sevenDaysAgo = new Date(Date.now() - 7 * 86400_000).toISOString();
-  const weekActs = activities.filter((a) => a.created_at >= sevenDaysAgo);
+  const sevenDaysDate = sevenDaysAgo.slice(0, 10);
+  const todayDate = new Date().toISOString().slice(0, 10);
 
-  const meetingsCount = weekActs.filter((a) => a.type === "meeting").length;
-  const visitsCount = weekActs.filter((a) => a.type === "visit").length;
-  const callsEmailsCount = weekActs.filter((a) => a.type === "call" || a.type === "email").length;
+  const weekActs = activities.filter(
+    (a) =>
+      a.created_at >= sevenDaysAgo ||
+      (a.due_date && a.due_date >= sevenDaysDate && a.due_date <= todayDate),
+  );
+
+  const normType = (t?: string) => (t || "").toLowerCase();
+  const meetingsCount = weekActs.filter((a) => normType(a.type) === "meeting").length;
+  const visitsCount = weekActs.filter((a) =>
+    ["site visit", "visit", "inspection"].includes(normType(a.type)),
+  ).length;
+  const callsEmailsCount = weekActs.filter(
+    (a) =>
+      normType(a.type) !== "meeting" &&
+      !["site visit", "visit", "inspection"].includes(normType(a.type)),
+  ).length;
   const totalWeekActs = weekActs.length;
 
   const donutData = [
