@@ -135,7 +135,7 @@ function KPIsManagementPage() {
         await Promise.all([
           supabase
             .from("leads")
-            .select("id, title_en, title_ar, value, status, owner_id, project_id, created_at, updated_at"),
+            .select("id, company_en, company_ar, value, status, owner_id, project_id, created_at, updated_at"),
           supabase
             .from("projects")
             .select("id, name_en, name_ar, category_en, category_ar, client_id, client_name, budget, offered_value, manager_id, created_at"),
