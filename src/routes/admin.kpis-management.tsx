@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState, useEffect } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
-import { KpiCard } from "@/components/dashboard/KpiCard";
+import { MetricMicroCard } from "@/components/kpis-management/MetricMicroCard";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -50,6 +50,10 @@ import {
   GitBranch,
   ClipboardCheck,
   BarChart3,
+  BookOpen,
+  FileText,
+  Filter,
+  UserPlus,
 } from "lucide-react";
 import {
   type PeriodKey,
@@ -741,48 +745,44 @@ function KPIsManagementPage() {
           {/* 1. KPI DASHBOARD OVERVIEW */}
           {tab === "overview" && (
             <div className="mt-6 space-y-6 animate-in fade-in duration-300">
-              {/* 8 Gradient KPI Cards */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <KpiCard
-                  compact
+              {/* 8 Soft Pastel KPI Cards with Micro-Charts */}
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+                <MetricMicroCard
                   label={isAr ? "تغطية خط الأنابيب" : "Pipeline Coverage"}
                   value={`${computed.coverage}×`}
                   icon={Layers}
-                  watermark={Layers}
-                  accent="primary"
+                  subIcon={computed.coverage >= 4 ? CheckCircle2 : AlertTriangle}
+                  accent="orange"
+                  visual="sparkline"
+                  infoTooltip={isAr ? "الحد الأدنى ≥ 4× مقابل المستهدف" : "Minimum pipeline value vs. assigned target"}
                   subText={
-                    <span className="inline-flex items-center gap-1.5">
-                      {computed.coverage >= 4 ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-white" />
-                      ) : (
-                        <AlertTriangle className="h-3.5 w-3.5 text-white" />
-                      )}
-                      {isAr ? "الحد الأدنى ≥ 4× مقابل المستهدف" : "Min. 4× (Pipeline value vs. target)"}
-                    </span>
+                    isAr ? "الحد الأدنى ≥ 4× مقابل المستهدف" : "Min. 4× (Pipeline value vs. target)"
                   }
                 />
 
-                <KpiCard
-                  compact
+                <MetricMicroCard
                   label={isAr ? "توزيع الهدف H1 / H2" : "H1 / H2 Target"}
-                  value={`H1: ${computed.h1Pct}% | H2: ${computed.h2Pct}%`}
+                  value={`H1: ${computed.h1Pct}%`}
+                  secondaryValue={`H2: ${computed.h2Pct}%`}
                   icon={Target}
-                  watermark={Target}
-                  accent="info"
+                  subIcon={Database}
+                  accent="blue"
+                  visual="donut"
+                  visualPct={computed.h1Pct}
                   subText={
                     isAr
-                      ? `الإجمالي: ${fmtMoney(computed.h1Target + computed.h2Target)}`
+                      ? `موزع حسب الموسمية · الإجمالي ${fmtMoney(computed.h1Target + computed.h2Target)}`
                       : `Allocated by seasonality · Total ${fmtMoney(computed.h1Target + computed.h2Target)}`
                   }
                 />
 
-                <KpiCard
-                  compact
+                <MetricMicroCard
                   label={isAr ? "حسابات جديدة" : "New Accounts"}
                   value={String(computed.newAccountsCount)}
-                  icon={Building2}
-                  watermark={Building2}
-                  accent="success"
+                  icon={UserPlus}
+                  subIcon={FileText}
+                  accent="green"
+                  visual="bars"
                   subText={
                     isAr
                       ? `الحسابات المضافة (${bounds.labelAr})`
@@ -790,27 +790,27 @@ function KPIsManagementPage() {
                   }
                 />
 
-                <KpiCard
-                  compact
+                <MetricMicroCard
                   label={isAr ? "الإنتاجية الأسبوعية" : "Weekly Productivity"}
                   value={String(computed.weeklyProductivity)}
                   icon={Zap}
-                  watermark={Zap}
-                  accent="warning"
+                  subIcon={Calendar}
+                  accent="amber"
+                  visual="bars"
                   subText={
                     isAr
-                      ? "الاجتماعات الفعالة والزيارات (آخر 7 أيام)"
+                      ? "الاجتماعات الفعالة والزيارات (7 أيام)"
                       : "Effective meetings & site visits (7d)"
                   }
                 />
 
-                <KpiCard
-                  compact
+                <MetricMicroCard
                   label={isAr ? "النمو الأفقي (NPI)" : "NPI / Horizontal Growth"}
                   value={String(computed.npiCount)}
-                  icon={Sparkles}
-                  watermark={Sparkles}
+                  icon={Layers}
+                  subIcon={FileText}
                   accent="purple"
+                  visual="sparkline"
                   subText={
                     isAr
                       ? "حلول جديدة لعملاء حاليين في الفترة"
@@ -818,13 +818,14 @@ function KPIsManagementPage() {
                   }
                 />
 
-                <KpiCard
-                  compact
+                <MetricMicroCard
                   label={isAr ? "التعلم والتطوير" : "Learning & Development"}
                   value={`${computed.ldRate}%`}
                   icon={GraduationCap}
-                  watermark={GraduationCap}
-                  accent="success"
+                  subIcon={BookOpen}
+                  accent="green"
+                  visual="progress"
+                  visualPct={computed.ldRate}
                   subText={
                     isAr
                       ? "المعرفة بالمنتج والشهادات ومهارات الفريق"
@@ -832,13 +833,13 @@ function KPIsManagementPage() {
                   }
                 />
 
-                <KpiCard
-                  compact
+                <MetricMicroCard
                   label={isAr ? "إدخالات CRM والالتزام" : "CRM & Reporting"}
                   value={`${computed.weeklyCrmInputs} / wk`}
                   icon={Database}
-                  watermark={Database}
-                  accent="info"
+                  subIcon={ShieldCheck}
+                  accent="blue"
+                  visual="bars"
                   subText={
                     isAr
                       ? `الهدف ≥ 20/أسبوع · الالتزام ${computed.crmCompliancePct}%`
@@ -846,13 +847,14 @@ function KPIsManagementPage() {
                   }
                 />
 
-                <KpiCard
-                  compact
+                <MetricMicroCard
                   label={isAr ? "معدل التحويل" : "Conversion Rate"}
                   value={`${computed.conversionRate}%`}
-                  icon={TrendingUp}
-                  watermark={TrendingUp}
-                  accent={computed.conversionRate >= 15 ? "primary" : "danger"}
+                  icon={Filter}
+                  subIcon={Target}
+                  accent="rose"
+                  visual="donut"
+                  visualPct={computed.conversionRate}
                   subText={
                     isAr
                       ? "الحد الأدنى ≥ 15% (مؤهل ← أمر بيع)"
