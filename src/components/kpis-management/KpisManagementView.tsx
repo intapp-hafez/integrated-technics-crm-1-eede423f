@@ -881,22 +881,20 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
       ) : (
         <>
           {/* 10 Sub-Navigation Tabs matching kpis-plan */}
-          <div className="mt-4 flex items-center justify-between gap-3 border-b border-border/70 pb-3">
-            <div className="flex flex-1 min-w-0 items-center gap-1 overflow-x-auto whitespace-nowrap rounded-2xl bg-secondary/70 p-1">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
+            <div className="flex flex-wrap items-center gap-1 rounded-2xl bg-secondary/70 p-1">
               {navTabs.map((item) => {
-                const Icon = item.icon;
                 const active = tab === item.key;
                 return (
                   <button
                     key={item.key}
                     onClick={() => setTab(item.key)}
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition-all ${
+                    className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap transition-all ${
                       active
                         ? "bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
                     {isAr ? item.ar : item.en}
                   </button>
                 );
