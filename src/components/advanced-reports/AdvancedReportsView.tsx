@@ -77,8 +77,72 @@ interface Props {
 export function AdvancedReportsView({ panel }: Props) {
   const { dir, lang } = useI18n();
   const isAr = dir === "rtl" || lang === "ar";
-  const { leads, activities, projects, employees, settings, users, history = [] } = useStoreState();
+  const {
+    leads: rawLeads,
+    activities: rawActivities,
+    projects: rawProjects,
+    employees: rawEmployees,
+    settings,
+    users,
+    history: rawHistory = [],
+  } = useStoreState();
   const { profile, user: authUser } = useAuth();
+
+  const { leads, activities, projects, employees, history } = useMemo(() => {
+    if (panel !== "manager" || !profile?.id) {
+      return {
+        leads: rawLeads,
+        activities: rawActivities,
+        projects: rawProjects,
+        employees: rawEmployees,
+        history: rawHistory,
+      };
+    }
+
+    const teamEmployees = rawEmployees.filter(
+      (e) => e.managerId === profile.id || (e as any).manager_id === profile.id,
+    );
+    const teamIds = new Set(teamEmployees.map((e) => e.id));
+    const teamNames = new Set(
+      teamEmployees
+        .flatMap((e) => [e.name?.toLowerCase().trim(), (e as any).nameAr?.toLowerCase().trim()])
+        .filter(Boolean) as string[],
+    );
+
+    const teamLeads = rawLeads.filter((l) => {
+      const oid = l.ownerId || (l as any).owner_id;
+      if (oid && teamIds.has(oid)) return true;
+      if (l.owner && teamNames.has(l.owner.toLowerCase().trim())) return true;
+      return false;
+    });
+
+    const teamActivities = rawActivities.filter((a) => {
+      const oid = a.ownerId || (a as any).owner_id;
+      if (oid && teamIds.has(oid)) return true;
+      if (a.owner && teamNames.has(a.owner.toLowerCase().trim())) return true;
+      return false;
+    });
+
+    const teamProjectIds = new Set(
+      teamLeads.map((l) => (l as any).projectId || (l as any).project_id).filter(Boolean),
+    );
+    const teamProjects = rawProjects.filter((p) => {
+      const mid = (p as any).managerId || (p as any).manager_id;
+      return mid === profile.id || (mid && teamIds.has(mid)) || teamProjectIds.has(p.id);
+    });
+
+    const teamHistory = rawHistory.filter(
+      (h: any) => !h.actorId || h.actorId === profile.id || teamIds.has(h.actorId),
+    );
+
+    return {
+      leads: teamLeads,
+      activities: teamActivities,
+      projects: teamProjects,
+      employees: teamEmployees,
+      history: teamHistory,
+    };
+  }, [panel, profile?.id, rawLeads, rawActivities, rawProjects, rawEmployees, rawHistory]);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
   const [period, setPeriod] = useState<PeriodKey>("q4");
