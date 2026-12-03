@@ -33,6 +33,7 @@ import { Route as ManagerOffersRouteImport } from './routes/manager.offers'
 import { Route as ManagerNotificationsRouteImport } from './routes/manager.notifications'
 import { Route as ManagerNotesRouteImport } from './routes/manager.notes'
 import { Route as ManagerLeadsRouteImport } from './routes/manager.leads'
+import { Route as ManagerKpisManagementRouteImport } from './routes/manager.kpis-management'
 import { Route as ManagerEmailInboxRouteImport } from './routes/manager.email-inbox'
 import { Route as ManagerConsultantsRouteImport } from './routes/manager.consultants'
 import { Route as ManagerChatRouteImport } from './routes/manager.chat'
@@ -228,6 +229,11 @@ const ManagerNotesRoute = ManagerNotesRouteImport.update({
 const ManagerLeadsRoute = ManagerLeadsRouteImport.update({
   id: '/leads',
   path: '/leads',
+  getParentRoute: () => ManagerRoute,
+} as any)
+const ManagerKpisManagementRoute = ManagerKpisManagementRouteImport.update({
+  id: '/kpis-management',
+  path: '/kpis-management',
   getParentRoute: () => ManagerRoute,
 } as any)
 const ManagerEmailInboxRoute = ManagerEmailInboxRouteImport.update({
@@ -677,6 +683,7 @@ export interface FileRoutesByFullPath {
   '/manager/chat': typeof ManagerChatRoute
   '/manager/consultants': typeof ManagerConsultantsRoute
   '/manager/email-inbox': typeof ManagerEmailInboxRoute
+  '/manager/kpis-management': typeof ManagerKpisManagementRoute
   '/manager/leads': typeof ManagerLeadsRouteWithChildren
   '/manager/notes': typeof ManagerNotesRoute
   '/manager/notifications': typeof ManagerNotificationsRouteWithChildren
@@ -772,6 +779,7 @@ export interface FileRoutesByTo {
   '/manager/chat': typeof ManagerChatRoute
   '/manager/consultants': typeof ManagerConsultantsRoute
   '/manager/email-inbox': typeof ManagerEmailInboxRoute
+  '/manager/kpis-management': typeof ManagerKpisManagementRoute
   '/manager/leads': typeof ManagerLeadsRouteWithChildren
   '/manager/notes': typeof ManagerNotesRoute
   '/manager/notifications': typeof ManagerNotificationsRouteWithChildren
@@ -873,6 +881,7 @@ export interface FileRoutesById {
   '/manager/chat': typeof ManagerChatRoute
   '/manager/consultants': typeof ManagerConsultantsRoute
   '/manager/email-inbox': typeof ManagerEmailInboxRoute
+  '/manager/kpis-management': typeof ManagerKpisManagementRoute
   '/manager/leads': typeof ManagerLeadsRouteWithChildren
   '/manager/notes': typeof ManagerNotesRoute
   '/manager/notifications': typeof ManagerNotificationsRouteWithChildren
@@ -976,6 +985,7 @@ export interface FileRouteTypes {
     | '/manager/chat'
     | '/manager/consultants'
     | '/manager/email-inbox'
+    | '/manager/kpis-management'
     | '/manager/leads'
     | '/manager/notes'
     | '/manager/notifications'
@@ -1071,6 +1081,7 @@ export interface FileRouteTypes {
     | '/manager/chat'
     | '/manager/consultants'
     | '/manager/email-inbox'
+    | '/manager/kpis-management'
     | '/manager/leads'
     | '/manager/notes'
     | '/manager/notifications'
@@ -1171,6 +1182,7 @@ export interface FileRouteTypes {
     | '/manager/chat'
     | '/manager/consultants'
     | '/manager/email-inbox'
+    | '/manager/kpis-management'
     | '/manager/leads'
     | '/manager/notes'
     | '/manager/notifications'
@@ -1396,6 +1408,13 @@ declare module '@tanstack/react-router' {
       path: '/leads'
       fullPath: '/manager/leads'
       preLoaderRoute: typeof ManagerLeadsRouteImport
+      parentRoute: typeof ManagerRoute
+    }
+    '/manager/kpis-management': {
+      id: '/manager/kpis-management'
+      path: '/kpis-management'
+      fullPath: '/manager/kpis-management'
+      preLoaderRoute: typeof ManagerKpisManagementRouteImport
       parentRoute: typeof ManagerRoute
     }
     '/manager/email-inbox': {
@@ -2282,6 +2301,7 @@ interface ManagerRouteChildren {
   ManagerChatRoute: typeof ManagerChatRoute
   ManagerConsultantsRoute: typeof ManagerConsultantsRoute
   ManagerEmailInboxRoute: typeof ManagerEmailInboxRoute
+  ManagerKpisManagementRoute: typeof ManagerKpisManagementRoute
   ManagerLeadsRoute: typeof ManagerLeadsRouteWithChildren
   ManagerNotesRoute: typeof ManagerNotesRoute
   ManagerNotificationsRoute: typeof ManagerNotificationsRouteWithChildren
@@ -2304,6 +2324,7 @@ const ManagerRouteChildren: ManagerRouteChildren = {
   ManagerChatRoute: ManagerChatRoute,
   ManagerConsultantsRoute: ManagerConsultantsRoute,
   ManagerEmailInboxRoute: ManagerEmailInboxRoute,
+  ManagerKpisManagementRoute: ManagerKpisManagementRoute,
   ManagerLeadsRoute: ManagerLeadsRouteWithChildren,
   ManagerNotesRoute: ManagerNotesRoute,
   ManagerNotificationsRoute: ManagerNotificationsRouteWithChildren,
