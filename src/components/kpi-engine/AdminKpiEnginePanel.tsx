@@ -31,6 +31,7 @@ import {
   Percent,
   Hash,
   Star,
+  ChevronDown,
 } from "lucide-react";
 
 type EngineSubTab = "metrics" | "periods" | "approvals";
@@ -48,6 +49,7 @@ export function AdminKpiEnginePanel({
   const [subTab, setSubTab] = useState<EngineSubTab>("metrics");
 
   // Metric creation form
+  const [showCreateMetric, setShowCreateMetric] = useState(false);
   const [name, setName] = useState("");
   const [shortBio, setShortBio] = useState("");
   const [category, setCategory] = useState("Sales");
@@ -506,16 +508,37 @@ export function AdminKpiEnginePanel({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={handleLoadStandardMetrics}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-orange-500/40 bg-orange-500/10 px-3 py-1.5 text-xs font-bold text-orange-600 hover:bg-orange-500/20"
-              >
-                <Layers className="h-3.5 w-3.5" />
-                {isAr ? "تحميل مؤشرات CRM القياسية" : "+ Load Standard CRM Metrics"}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleLoadStandardMetrics}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-orange-500/40 bg-orange-500/10 px-3 py-1.5 text-xs font-bold text-orange-600 hover:bg-orange-500/20"
+                >
+                  <Layers className="h-3.5 w-3.5" />
+                  {isAr ? "تحميل مؤشرات CRM القياسية" : "+ Load Standard CRM Metrics"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateMetric((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-3 py-1.5 text-xs font-bold text-white shadow-xs"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {showCreateMetric
+                    ? isAr
+                      ? "إخفاء النموذج"
+                      : "Hide Form"
+                    : isAr
+                      ? "إنشاء مؤشر"
+                      : "Create Metric"}
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${showCreateMetric ? "rotate-180" : ""}`}
+                  />
+                </button>
+              </div>
             </div>
 
+              {showCreateMetric && (
+                <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="text-xs font-bold text-foreground">
@@ -744,6 +767,8 @@ export function AdminKpiEnginePanel({
                   {isAr ? "إنشاء المؤشر" : "Create Metric"}
                 </button>
               </div>
+                </>
+              )}
             </div>
 
             {/* Right: 4-Step KPI Workflow Card */}
