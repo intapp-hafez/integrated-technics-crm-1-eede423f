@@ -105,7 +105,7 @@ const managerNav: NavItem[] = [
   { to: "/manager/activities", icon: CalendarCheck, key: "activities" },
   { to: "/manager/projects", icon: Briefcase, key: "projects" },
   { to: "/manager/services-items", icon: Box, key: "servicesItems" as any },
-  { to: "/manager/offers", icon: FileBadge, key: "offers" },
+  // { to: "/manager/offers", icon: FileBadge, key: "offers" },
   { to: "/manager/attendance", icon: Clock4, key: "attendance" },
   { to: "/manager/reports", icon: History, key: "reports" },
   { to: "/manager/advanced-reports", icon: BarChart3, key: "advancedReports" as any },
