@@ -750,8 +750,8 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
 
   return (
     <AppShell panel={mode} user={user} pageTitle={isAr ? "إدارة مؤشرات الأداء" : "KPIs Management"}>
-      {/* Header & Global Filters */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      {/* Row 1: Title + Workspace Switcher */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-md shadow-orange-500/25">
             <Target className="h-5 w-5" />
@@ -768,93 +768,101 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-border bg-secondary/70 p-0.5">
-            <button
-              onClick={() => setWorkspace("engine")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-                workspace === "engine"
-                  ? "bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {isManagerMode
-                ? isAr
-                  ? "تقييم مؤشرات الفريق"
-                  : "Evaluate Team KPIs"
-                : isAr
-                  ? "محرك المؤشرات والاعتمادات"
-                  : "KPI Metrics & Approvals"}
-            </button>
-            <button
-              onClick={() => setWorkspace("scorecard")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-                workspace === "scorecard"
-                  ? "bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {isAr ? "بطاقة أداء المبيعات" : "Sales Scorecard"}
-            </button>
-          </div>
-          <select
-            value={period}
-            onChange={(e) => setPeriod(e.target.value as PeriodKey)}
-            className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-xs focus:outline-hidden focus:ring-2 focus:ring-orange-500/30"
-          >
-            <option value="full_year">{isAr ? `السنة الكاملة ${currentYear}` : `Full Year ${currentYear}`}</option>
-            <option value="h1">{isAr ? `النصف الأول (H1 ${currentYear})` : `H1 (Jan–Jun ${currentYear})`}</option>
-            <option value="h2">{isAr ? `النصف الثاني (H2 ${currentYear})` : `H2 (Jul–Dec ${currentYear})`}</option>
-            <option value="q1">Q1 {currentYear}</option>
-            <option value="q2">Q2 {currentYear}</option>
-            <option value="q3">Q3 {currentYear}</option>
-            <option value="q4">Q4 {currentYear}</option>
-          </select>
-
-          <select
-            value={sectorFilter}
-            onChange={(e) => setSectorFilter(e.target.value)}
-            className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-xs focus:outline-hidden focus:ring-2 focus:ring-orange-500/30"
-          >
-            <option value="all">{isAr ? "كل القطاعات" : "All Sectors"}</option>
-            {sectors.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={employeeFilter}
-            onChange={(e) => setEmployeeFilter(e.target.value)}
-            className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-xs focus:outline-hidden focus:ring-2 focus:ring-orange-500/30"
-          >
-            <option value="all">{isAr ? "كل الموظفين" : "All Employees"}</option>
-            {salesStaff.map((p) => (
-              <option key={p.id} value={p.id}>
-                {isAr && p.full_name_ar ? p.full_name_ar : p.full_name_en}
-              </option>
-            ))}
-          </select>
-
+        <div className="inline-flex shrink-0 self-start sm:self-auto rounded-xl border border-border bg-secondary/70 p-0.5">
           <button
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-secondary"
+            onClick={() => setWorkspace("engine")}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all ${
+              workspace === "engine"
+                ? "bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
-            {isAr ? "تحديث" : "Refresh"}
+            {isManagerMode
+              ? isAr
+                ? "تقييم مؤشرات الفريق"
+                : "Evaluate Team KPIs"
+              : isAr
+                ? "محرك المؤشرات والاعتمادات"
+                : "KPI Metrics & Approvals"}
           </button>
-
           <button
-            onClick={handleExportCsv}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-3.5 text-xs font-bold text-white shadow-sm shadow-orange-500/25 transition-all hover:opacity-95"
+            onClick={() => setWorkspace("scorecard")}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all ${
+              workspace === "scorecard"
+                ? "bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
           >
-            <Download className="h-3.5 w-3.5" />
-            {isAr ? "تصدير CSV" : "Export CSV"}
+            {isAr ? "بطاقة أداء المبيعات" : "Sales Scorecard"}
           </button>
         </div>
       </div>
+
+      {/* Row 2: Filters & Actions Toolbar (for Sales Scorecard) */}
+      {workspace === "scorecard" && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/60 bg-card/60 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as PeriodKey)}
+              className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-xs focus:outline-hidden focus:ring-2 focus:ring-orange-500/30"
+            >
+              <option value="full_year">{isAr ? `السنة الكاملة ${currentYear}` : `Full Year ${currentYear}`}</option>
+              <option value="h1">{isAr ? `النصف الأول (H1 ${currentYear})` : `H1 (Jan–Jun ${currentYear})`}</option>
+              <option value="h2">{isAr ? `النصف الثاني (H2 ${currentYear})` : `H2 (Jul–Dec ${currentYear})`}</option>
+              <option value="q1">Q1 {currentYear}</option>
+              <option value="q2">Q2 {currentYear}</option>
+              <option value="q3">Q3 {currentYear}</option>
+              <option value="q4">Q4 {currentYear}</option>
+            </select>
+
+            <select
+              value={sectorFilter}
+              onChange={(e) => setSectorFilter(e.target.value)}
+              className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-xs focus:outline-hidden focus:ring-2 focus:ring-orange-500/30"
+            >
+              <option value="all">{isAr ? "كل القطاعات" : "All Sectors"}</option>
+              {sectors.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={employeeFilter}
+              onChange={(e) => setEmployeeFilter(e.target.value)}
+              className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-xs focus:outline-hidden focus:ring-2 focus:ring-orange-500/30"
+            >
+              <option value="all">{isAr ? "كل الموظفين" : "All Employees"}</option>
+              {salesStaff.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {isAr && p.full_name_ar ? p.full_name_ar : p.full_name_en}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-secondary"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
+              {isAr ? "تحديث" : "Refresh"}
+            </button>
+
+            <button
+              onClick={handleExportCsv}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-3.5 text-xs font-bold text-white shadow-sm shadow-orange-500/25 transition-all hover:opacity-95"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {isAr ? "تصدير CSV" : "Export CSV"}
+            </button>
+          </div>
+        </div>
+      )}
 
       {workspace === "engine" ? (
         isManagerMode ? (
@@ -873,37 +881,37 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
       ) : (
         <>
           {/* 10 Sub-Navigation Tabs matching kpis-plan */}
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
-        <div className="flex flex-wrap items-center gap-1 rounded-2xl bg-secondary/70 p-1">
-          {navTabs.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.key;
-            return (
-              <button
-                key={item.key}
-                onClick={() => setTab(item.key)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
-                  active
-                    ? "bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {isAr ? item.ar : item.en}
-              </button>
-            );
-          })}
-        </div>
+          <div className="mt-4 flex items-center justify-between gap-3 border-b border-border/70 pb-3">
+            <div className="flex flex-1 min-w-0 items-center gap-1 overflow-x-auto whitespace-nowrap rounded-2xl bg-secondary/70 p-1">
+              {navTabs.map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    onClick={() => setTab(item.key)}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition-all ${
+                      active
+                        ? "bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    {isAr ? item.ar : item.en}
+                  </button>
+                );
+              })}
+            </div>
 
-        {!isManagerMode && (
-          <Link
-            to="/admin/kpis"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600 hover:underline dark:text-orange-400"
-          >
-            {isAr ? "إعداد أوزان المؤشرات" : "KPI Weights Setup →"}
-          </Link>
-        )}
-      </div>
+            {!isManagerMode && (
+              <Link
+                to="/admin/kpis"
+                className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-orange-600 hover:underline dark:text-orange-400"
+              >
+                {isAr ? "إعداد أوزان المؤشرات" : "KPI Weights Setup →"}
+              </Link>
+            )}
+          </div>
 
       {isLoading ? (
         <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
