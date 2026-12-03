@@ -268,14 +268,32 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
     }
   }, [salesStaff, selectedEmpId]);
 
+  const teamIds = useMemo(() => new Set(salesStaff.map((p) => p.id)), [salesStaff]);
+
+  const scopedData = useMemo(() => {
+    if (!data) return { leads: [], activities: [], projects: [] };
+    if (!isManagerMode) {
+      return { leads: data.leads, activities: data.activities, projects: data.projects };
+    }
+    const leads = data.leads.filter((l) => l.owner_id && teamIds.has(l.owner_id));
+    const activities = data.activities.filter((a) => a.owner_id && teamIds.has(a.owner_id));
+    const teamProjectIds = new Set(leads.map((l) => l.project_id).filter(Boolean));
+    const projects = data.projects.filter(
+      (p) =>
+        p.manager_id === currentProfile?.id ||
+        (p.manager_id && teamIds.has(p.manager_id)) ||
+        teamProjectIds.has(p.id),
+    );
+    return { leads, activities, projects };
+  }, [data, isManagerMode, teamIds, currentProfile?.id]);
+
   const sectors = useMemo(() => {
-    if (!data) return [];
     const set = new Set<string>();
-    for (const p of data.projects) {
+    for (const p of scopedData.projects) {
       if (p.category_en) set.add(p.category_en);
     }
     return Array.from(set).sort();
-  }, [data]);
+  }, [scopedData.projects]);
 
   const computed = useMemo(() => {
     if (!data) {
@@ -312,7 +330,7 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
 
     const startIso = bounds.start.toISOString();
     const endIso = bounds.end.toISOString();
-    const projectById = new Map(data.projects.map((p) => [p.id, p]));
+    const projectById = new Map(scopedData.projects.map((p) => [p.id, p]));
 
     const filteredProfiles =
       employeeFilter === "all"
@@ -320,20 +338,14 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
         : salesStaff.filter((p) => p.id === employeeFilter);
     const filteredProfileIds = new Set(filteredProfiles.map((p) => p.id));
 
-    const teamIds = new Set(salesStaff.map((p) => p.id));
-
-    const filteredProjects = data.projects.filter((p) => {
+    const filteredProjects = scopedData.projects.filter((p) => {
       if (sectorFilter !== "all" && p.category_en !== sectorFilter) return false;
-      if (isManagerMode && p.manager_id && p.manager_id !== currentProfile?.id && !teamIds.has(p.manager_id)) {
-        return false;
-      }
       if (employeeFilter !== "all" && p.manager_id && p.manager_id !== employeeFilter) return false;
       return true;
     });
 
-    const filteredLeads = data.leads.filter((l) => {
+    const filteredLeads = scopedData.leads.filter((l) => {
       if (l.created_at < startIso || l.created_at >= endIso) return false;
-      if (isManagerMode && (!l.owner_id || !teamIds.has(l.owner_id))) return false;
       if (employeeFilter !== "all" && l.owner_id !== employeeFilter) return false;
       if (sectorFilter !== "all") {
         const proj = l.project_id ? projectById.get(l.project_id) : null;
@@ -342,9 +354,8 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
       return true;
     });
 
-    const filteredActivities = data.activities.filter((a) => {
+    const filteredActivities = scopedData.activities.filter((a) => {
       if (a.created_at < startIso || a.created_at >= endIso) return false;
-      if (isManagerMode && (!a.owner_id || !teamIds.has(a.owner_id))) return false;
       if (employeeFilter !== "all" && a.owner_id !== employeeFilter) return false;
       return true;
     });
@@ -393,7 +404,7 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
       a.created_at >= sevenDaysAgo ||
       (a.due_date && a.due_date >= sevenDaysDate && a.due_date <= todayDate);
 
-    const recentWeekActivities = data.activities.filter(
+    const recentWeekActivities = scopedData.activities.filter(
       (a) =>
         isInLast7Days(a) &&
         (employeeFilter === "all" || a.owner_id === employeeFilter),
@@ -401,7 +412,7 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
     const customerFacingWeek = recentWeekActivities.filter((a) =>
       isCustomerFacing(a.type),
     ).length;
-    const recentWeekLeads = data.leads.filter(
+    const recentWeekLeads = scopedData.leads.filter(
       (l) =>
         l.created_at >= sevenDaysAgo &&
         (employeeFilter === "all" || l.owner_id === employeeFilter),
@@ -438,7 +449,7 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
       const mStart = new Date(d.getFullYear(), d.getMonth(), 1).toISOString();
       const mEnd = new Date(d.getFullYear(), d.getMonth() + 1, 1).toISOString();
       const label = d.toLocaleDateString(isAr ? "ar-EG" : "en-US", { month: "short" });
-      const mLeads = data.leads.filter((l) => l.created_at >= mStart && l.created_at < mEnd);
+      const mLeads = scopedData.leads.filter((l) => l.created_at >= mStart && l.created_at < mEnd);
       const mQual = mLeads.filter((l) =>
         ["qualified", "proposal", "negotiation", "won"].includes(l.status),
       ).length;
@@ -1328,7 +1339,7 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
             <NpiNewAccountsTab
               isAr={isAr}
               projects={computed.filteredProjects}
-              leads={data?.leads ?? []}
+              leads={scopedData.leads}
               year={currentYear}
             />
           )}
