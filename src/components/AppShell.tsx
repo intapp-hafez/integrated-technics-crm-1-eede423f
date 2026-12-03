@@ -33,6 +33,8 @@ import {
   UserCheck,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
   BarChart3,
@@ -51,7 +53,7 @@ import { LeadWonCelebration } from "@/components/pipeline/LeadWonCelebration";
 import { PendingApprovalFloatingWidget } from "@/components/admin/PendingApprovalFloatingWidget";
 import { useStoreState } from "@/lib/store";
 
-type NavItem = { to: string; icon: typeof Users; key: any; search?: Record<string, string> };
+type NavItem = { to: string; icon: typeof Users; key: any; search?: Record<string, string>; group?: string };
 
 const adminNav: NavItem[] = [
   { to: "/admin", icon: LayoutDashboard, key: "dashboard" },
@@ -111,10 +113,10 @@ const managerNav: NavItem[] = [
   { to: "/manager/advanced-reports", icon: BarChart3, key: "advancedReports" as any },
   { to: "/manager/kpis-management", icon: Target, key: "kpisManagement" as any },
   { to: "/manager/reports/inactive-leads", icon: AlertTriangle, key: "inactiveLeadsReport" as any },
-  { to: "/manager/chat", icon: MessageSquare, key: "chat" as any },
-  { to: "/manager/send-email", icon: Mail, key: "sendEmail" as any },
-  { to: "/manager/email-inbox", icon: Inbox, key: "emailInbox" as any },
-  { to: "/manager/notes", icon: StickyNote, key: "stickyNotes" as any },
+  { to: "/manager/chat", icon: MessageSquare, key: "chat" as any, group: "more" },
+  { to: "/manager/send-email", icon: Mail, key: "sendEmail" as any, group: "more" },
+  { to: "/manager/email-inbox", icon: Inbox, key: "emailInbox" as any, group: "more" },
+  { to: "/manager/notes", icon: StickyNote, key: "stickyNotes" as any, group: "more" },
 ];
 
 const financeNav: NavItem[] = [
@@ -194,6 +196,12 @@ export function AppShell({ panel, user, children, pageTitle }: Props) {
   const pathname = router.location.pathname;
   const currentSearch = router.location.search as Record<string, any>;
   const [open, setOpen] = useState(false);
+  const moreItems = nav.filter((item) => item.group === "more");
+  const mainItems = nav.filter((item) => item.group !== "more");
+  const isMoreActive = moreItems.some(
+    (item) => pathname === item.to || pathname.startsWith(item.to + "/"),
+  );
+  const [moreOpen, setMoreOpen] = useState<boolean>(isMoreActive);
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem("int_crm_sidebar_collapsed") === "true";
@@ -283,7 +291,7 @@ export function AppShell({ panel, user, children, pageTitle }: Props) {
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-4">
-          {nav.map((item, idx) => {
+          {mainItems.map((item, idx) => {
             let active: boolean;
             if (item.search) {
               active = pathname.startsWith(item.to) && currentSearch?.tab === item.search.tab;
@@ -330,6 +338,81 @@ export function AppShell({ panel, user, children, pageTitle }: Props) {
               </Link>
             );
           })}
+
+          {moreItems.length > 0 && (
+            <div className="pt-2 mt-2 border-t border-sidebar-border/60">
+              {!collapsed ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setMoreOpen((v) => !v)}
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
+                      isMoreActive && !moreOpen
+                        ? "bg-primary/15 text-primary-foreground"
+                        : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <MoreHorizontal className="h-5 w-5 shrink-0" />
+                      <span>{dir === "rtl" ? "المزيد" : "More"}</span>
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 transition-transform duration-200 ${moreOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                  {moreOpen && (
+                    <div className="mt-1 space-y-1 ps-3">
+                      {moreItems.map((item, idx) => {
+                        const Icon = item.icon;
+                        const itemLabel = t(item.key);
+                        const active =
+                          pathname === item.to || pathname.startsWith(item.to + "/");
+                        return (
+                          <Link
+                            key={`${item.to}-more-${idx}`}
+                            to={item.to}
+                            onClick={() => setOpen(false)}
+                            className={`group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all ${
+                              active
+                                ? "bg-primary text-primary-foreground shadow-[var(--shadow-brand)]"
+                                : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                            }`}
+                          >
+                            <Icon className="h-4.5 w-4.5 shrink-0" />
+                            <span className="truncate">{itemLabel}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="space-y-1">
+                  {moreItems.map((item, idx) => {
+                    const Icon = item.icon;
+                    const itemLabel = t(item.key);
+                    const active =
+                      pathname === item.to || pathname.startsWith(item.to + "/");
+                    return (
+                      <Link
+                        key={`${item.to}-more-col-${idx}`}
+                        to={item.to}
+                        onClick={() => setOpen(false)}
+                        title={itemLabel}
+                        className={`group flex items-center justify-center rounded-xl py-3 text-sm font-medium transition-all ${
+                          active
+                            ? "bg-primary text-primary-foreground shadow-[var(--shadow-brand)]"
+                            : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                        }`}
+                      >
+                        <Icon className="h-5 w-5 shrink-0" />
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </nav>
 
         <div className={`border-t border-sidebar-border p-3 ${collapsed ? "flex flex-col items-center" : ""}`}>
