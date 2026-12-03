@@ -488,10 +488,66 @@ export function AdminKpiEnginePanel({
           SUB-TAB 1: METRICS (Mockup 1)
          ===================================================================== */}
       {subTab === "metrics" && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-            {/* Create New KPI Metric Form */}
-            <div className="lg:col-span-2 rounded-2xl border border-border/70 bg-card p-6 shadow-sm space-y-4">
+        <div className="space-y-4">
+          {/* Compact Horizontal 4-Step KPI Workflow Banner */}
+          <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-xs">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                {isAr ? "دورة عمل المؤشرات (من الإنشاء حتى النشر)" : "KPI Workflow · End-to-End Lifecycle"}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                {
+                  step: 1,
+                  title: isAr ? "1. مدير النظام ينشئ ويعين" : "1. Admin Creates & Assigns",
+                  desc: isAr ? "تحديد المؤشر والفترة وتعيينه" : "Define KPI, period & assign",
+                  icon: Layers,
+                  cls: "bg-orange-500/10 text-orange-600",
+                },
+                {
+                  step: 2,
+                  title: isAr ? "2. المدير يقيّم الفريق" : "2. Manager Evaluates",
+                  desc: isAr ? "إدخال النتائج والتعليقات" : "Score team & submit review",
+                  icon: Users,
+                  cls: "bg-sky-500/10 text-sky-600",
+                },
+                {
+                  step: 3,
+                  title: isAr ? "3. مدير النظام يراجع ويعتمد" : "3. Admin Reviews & Approves",
+                  desc: isAr ? "اعتماد أو طلب تعديل" : "Approve or request changes",
+                  icon: ShieldCheck,
+                  cls: "bg-emerald-500/10 text-emerald-600",
+                },
+                {
+                  step: 4,
+                  title: isAr ? "4. النشر للموظف" : "4. Published to Employee",
+                  desc: isAr ? "تظهر المعتمدة في My KPIs" : "Visible in employee My KPIs",
+                  icon: UserCheck,
+                  cls: "bg-amber-500/10 text-amber-600",
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.step}
+                    className="flex items-center gap-3 rounded-xl border border-border/60 bg-secondary/25 px-3 py-2.5"
+                  >
+                    <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${item.cls}`}>
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-foreground">{item.title}</div>
+                      <div className="truncate text-[11px] text-muted-foreground">{item.desc}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Collapsible Create New KPI Metric Card (no empty space when collapsed) */}
+          <div className="rounded-2xl border border-border/70 bg-card px-5 py-4 shadow-sm space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/10 text-orange-600">
@@ -770,73 +826,6 @@ export function AdminKpiEnginePanel({
                 </>
               )}
             </div>
-
-            {/* Right: 4-Step KPI Workflow Card */}
-            <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-sm">
-              <h3 className="font-display text-base font-bold text-foreground">
-                {isAr ? "دورة عمل المؤشرات" : "KPI Workflow"}
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                {isAr
-                  ? "العملية الكاملة من الإنشاء حتى نشر النتيجة للموظف"
-                  : "End-to-end process from creation to employee visibility."}
-              </p>
-
-              <div className="mt-5 space-y-4">
-                {[
-                  {
-                    step: 1,
-                    title: isAr ? "1. مدير النظام ينشئ ويعين المؤشر" : "1. Admin creates & assigns metric",
-                    desc: isAr
-                      ? "تحديد المؤشر وفترة التقييم ونوع القيمة وتعيينه للفريق."
-                      : "Define KPI, evaluation period, value type & assign to employees.",
-                    icon: Layers,
-                    cls: "bg-orange-500/10 text-orange-600",
-                  },
-                  {
-                    step: 2,
-                    title: isAr ? "2. المدير يقيّم الفريق" : "2. Manager evaluates",
-                    desc: isAr
-                      ? "يقوم المدير المباشر بإدخال النتائج والتعليقات وإرسالها للاعتماد."
-                      : "Assigned manager scores authorized team members and submits.",
-                    icon: Users,
-                    cls: "bg-sky-500/10 text-sky-600",
-                  },
-                  {
-                    step: 3,
-                    title: isAr ? "3. مدير النظام يراجع ويعتمد" : "3. Admin reviews & approves",
-                    desc: isAr
-                      ? "مراجعة التقييم للتأكد من الدقة ثم الاعتماد أو طلب التعديل."
-                      : "Admin verifies submission, approves, or returns for correction.",
-                    icon: ShieldCheck,
-                    cls: "bg-emerald-500/10 text-emerald-600",
-                  },
-                  {
-                    step: 4,
-                    title: isAr ? "4. النتيجة المعتمدة تظهر للموظف" : "4. Metric shown to Employee",
-                    desc: isAr
-                      ? "تظهر النتائج المعتمدة فقط في لوحة الموظف (My KPIs)."
-                      : "Approved results become visible in the employee's My KPIs panel.",
-                    icon: UserCheck,
-                    cls: "bg-amber-500/10 text-amber-600",
-                  },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div key={item.step} className="flex items-start gap-3">
-                      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${item.cls}`}>
-                        <Icon className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-foreground">{item.title}</div>
-                        <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{item.desc}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
 
           {/* Bottom: KPI Metrics Table */}
           <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-sm space-y-4">
