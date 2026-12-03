@@ -32,6 +32,7 @@ import {
   Hash,
   Star,
   ChevronDown,
+  Pencil,
 } from "lucide-react";
 
 type EngineSubTab = "metrics" | "periods" | "approvals";
@@ -48,8 +49,9 @@ export function AdminKpiEnginePanel({
   const { state, usingDb, updateState } = useKpiEngine();
   const [subTab, setSubTab] = useState<EngineSubTab>("metrics");
 
-  // Metric creation form
+  // Metric creation / editing form
   const [showCreateMetric, setShowCreateMetric] = useState(false);
+  const [editingMetricId, setEditingMetricId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [shortBio, setShortBio] = useState("");
   const [category, setCategory] = useState("Sales");
@@ -102,11 +104,110 @@ export function AdminKpiEnginePanel({
     );
   };
 
+  const resetMetricForm = () => {
+    setEditingMetricId(null);
+    setName("");
+    setShortBio("");
+    setCategory("Sales");
+    setPeriodTypes(["Monthly"]);
+    setValueType("count");
+    setMinVal("0");
+    setMaxVal("100");
+    setUnit("deals");
+    setTargetVal("10");
+    setDefaultWeight("25");
+    setDirection("higher");
+    setRequireComment(false);
+    setRequireEvidence(false);
+  };
+
+  const startEditMetric = (m: KpiMetricDef) => {
+    setEditingMetricId(m.id);
+    setName(m.name);
+    setShortBio(m.short_bio);
+    setCategory(m.category);
+    setPeriodTypes(m.period_types.length > 0 ? m.period_types : ["Monthly"]);
+    setValueType(m.value_type);
+    setMinVal(String(m.min_value ?? 0));
+    setMaxVal(String(m.max_value ?? 100));
+    setUnit(m.unit || "");
+    setTargetVal(String(m.target_value));
+    setDefaultWeight(String(m.default_weight));
+    setDirection(m.direction);
+    setRequireComment(Boolean(m.require_comment));
+    setRequireEvidence(Boolean(m.require_evidence));
+    setShowCreateMetric(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const handleCreateMetric = async () => {
     if (!name.trim() || !shortBio.trim()) {
       toast.error(isAr ? "يرجى إدخال اسم المؤشر والوصف" : "Metric name and short bio are required");
       return;
     }
+
+    const nowIso = new Date().toISOString();
+
+    if (editingMetricId) {
+      const existing = state.metrics.find((m) => m.id === editingMetricId);
+      if (!existing) return;
+      const updatedMetric: KpiMetricDef = {
+        ...existing,
+        name: name.trim(),
+        short_bio: shortBio.trim(),
+        category,
+        period_types: periodTypes,
+        value_type: valueType,
+        min_value: valueType === "scale" ? 1 : Number(minVal) || 0,
+        max_value: valueType === "scale" ? 5 : Number(maxVal) || 100,
+        scale_labels:
+          valueType === "scale"
+            ? { "1": "Poor", "2": "Fair", "3": "Good", "4": "Very Good", "5": "Excellent" }
+            : {},
+        unit: valueType === "percentage" ? "%" : unit.trim() || undefined,
+        target_value: Number(targetVal) || 0,
+        default_weight: Number(defaultWeight) || 20,
+        direction,
+        require_comment: requireComment,
+        require_evidence: requireEvidence,
+        version: (existing.version || 1) + 1,
+        updated_at: nowIso,
+      };
+
+      if (usingDb) {
+        await supabase
+          .from("crm_kpi_metrics" as any)
+          .update({
+            name: updatedMetric.name,
+            short_bio: updatedMetric.short_bio,
+            category: updatedMetric.category,
+            period_types: updatedMetric.period_types,
+            value_type: updatedMetric.value_type,
+            min_value: updatedMetric.min_value,
+            max_value: updatedMetric.max_value,
+            scale_labels: updatedMetric.scale_labels,
+            unit: updatedMetric.unit || null,
+            target_value: updatedMetric.target_value,
+            default_weight: updatedMetric.default_weight,
+            direction: updatedMetric.direction,
+            require_comment: updatedMetric.require_comment,
+            require_evidence: updatedMetric.require_evidence,
+            version: updatedMetric.version,
+            updated_at: nowIso,
+          })
+          .eq("id", editingMetricId);
+      }
+
+      updateState((prev) => ({
+        ...prev,
+        metrics: prev.metrics.map((x) => (x.id === editingMetricId ? updatedMetric : x)),
+      }));
+      resetMetricForm();
+      setShowCreateMetric(false);
+      toast.success(isAr ? "تم تحديث مؤشر الأداء بنجاح" : "KPI metric updated");
+      return;
+    }
+
     const id = crypto.randomUUID();
     const code = `KPI-${name
       .trim()
@@ -140,7 +241,7 @@ export function AdminKpiEnginePanel({
       require_evidence: requireEvidence,
       status: "active",
       version: 1,
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
     };
 
     if (usingDb) {
@@ -150,8 +251,8 @@ export function AdminKpiEnginePanel({
       });
     }
     updateState((prev) => ({ ...prev, metrics: [newMetric, ...prev.metrics] }));
-    setName("");
-    setShortBio("");
+    resetMetricForm();
+    setShowCreateMetric(false);
     toast.success(isAr ? "تم إنشاء مؤشر الأداء بنجاح" : "KPI metric created");
   };
 
@@ -555,7 +656,13 @@ export function AdminKpiEnginePanel({
                 </div>
                 <div>
                   <h3 className="font-display text-base font-bold text-foreground">
-                    {isAr ? "إنشاء مؤشر أداء جديد" : "Create New KPI Metric"}
+                    {editingMetricId
+                      ? isAr
+                        ? "تعديل مؤشر الأداء"
+                        : "Edit KPI Metric"
+                      : isAr
+                        ? "إنشاء مؤشر أداء جديد"
+                        : "Create New KPI Metric"}
                   </h3>
                   <p className="text-xs text-muted-foreground">
                     {isAr
@@ -814,14 +921,34 @@ export function AdminKpiEnginePanel({
                   </label>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleCreateMetric}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-4 py-2 text-xs font-bold text-white shadow-sm"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  {isAr ? "إنشاء المؤشر" : "Create Metric"}
-                </button>
+                <div className="flex items-center gap-2">
+                  {editingMetricId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetMetricForm();
+                        setShowCreateMetric(false);
+                      }}
+                      className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold hover:bg-secondary"
+                    >
+                      {isAr ? "إلغاء" : "Cancel"}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleCreateMetric}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-4 py-2 text-xs font-bold text-white shadow-sm"
+                  >
+                    {editingMetricId ? <Pencil className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                    {editingMetricId
+                      ? isAr
+                        ? "حفظ التعديلات"
+                        : "Save Changes"
+                      : isAr
+                        ? "إنشاء المؤشر"
+                        : "Create Metric"}
+                  </button>
+                </div>
               </div>
                 </>
               )}
@@ -927,6 +1054,13 @@ export function AdminKpiEnginePanel({
                       </td>
                       <td className="py-3 pe-3 text-end">
                         <div className="inline-flex items-center gap-1">
+                          <button
+                            onClick={() => startEditMetric(m)}
+                            title={isAr ? "تعديل" : "Edit"}
+                            className="rounded-lg p-1.5 text-muted-foreground hover:bg-orange-500/10 hover:text-orange-600"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
                           <button
                             onClick={() => handleDuplicateMetric(m)}
                             title="Duplicate"
