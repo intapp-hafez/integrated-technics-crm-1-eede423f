@@ -1533,7 +1533,7 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/60 pb-4">
                   <div>
                     <h3 className="font-display text-base font-bold text-foreground">
-                      {isAr ? "اعتماد التقييم النهائي لمدير المبيعات" : "Sales Director Final Evaluation"}
+                      {isAr ? "اعتماد التقييم النهائي (مدير النظام / المبيعات)" : "Admin / Sales Director Final Evaluation"}
                     </h3>
                     <p className="text-xs text-muted-foreground">
                       {isAr
@@ -1632,7 +1632,7 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
                       <div className="mt-3 flex justify-end">
                         {isManagerMode ? (
                           <span className="text-[11px] font-semibold text-muted-foreground">
-                            {isAr ? "للقراءة فقط · يعتمد من مدير المبيعات" : "Read-only · Approved by Sales Director"}
+                            {isAr ? "للقراءة فقط · يعتمد من مدير النظام / مدير المبيعات" : "Read-only · Approved by Admin / Sales Director"}
                           </span>
                         ) : (
                           <button
