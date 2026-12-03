@@ -87,6 +87,7 @@ const employeeNav: NavItem[] = [
   { to: "/employee/pipeline", icon: Workflow, key: "pipeline" },
   { to: "/employee/activities", icon: CalendarCheck, key: "myActivities" },
   { to: "/employee/projects", icon: Briefcase, key: "myProjects" },
+  { to: "/employee/kpis", icon: Target, key: "myKpis" as any },
   { to: "/employee/attendance", icon: Clock4, key: "attendance" },
   { to: "/employee/chat", icon: MessageSquare, key: "chat" as any },
   { to: "/employee/send-email", icon: Mail, key: "sendEmail" as any },

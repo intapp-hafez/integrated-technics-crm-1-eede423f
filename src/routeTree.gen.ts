@@ -53,6 +53,7 @@ import { Route as EmployeeOffersRouteImport } from './routes/employee.offers'
 import { Route as EmployeeNotificationsRouteImport } from './routes/employee.notifications'
 import { Route as EmployeeNotesRouteImport } from './routes/employee.notes'
 import { Route as EmployeeLeadsRouteImport } from './routes/employee.leads'
+import { Route as EmployeeKpisRouteImport } from './routes/employee.kpis'
 import { Route as EmployeeEmailInboxRouteImport } from './routes/employee.email-inbox'
 import { Route as EmployeeChatRouteImport } from './routes/employee.chat'
 import { Route as EmployeeAttendanceRouteImport } from './routes/employee.attendance'
@@ -330,6 +331,11 @@ const EmployeeNotesRoute = EmployeeNotesRouteImport.update({
 const EmployeeLeadsRoute = EmployeeLeadsRouteImport.update({
   id: '/leads',
   path: '/leads',
+  getParentRoute: () => EmployeeRoute,
+} as any)
+const EmployeeKpisRoute = EmployeeKpisRouteImport.update({
+  id: '/kpis',
+  path: '/kpis',
   getParentRoute: () => EmployeeRoute,
 } as any)
 const EmployeeEmailInboxRoute = EmployeeEmailInboxRouteImport.update({
@@ -664,6 +670,7 @@ export interface FileRoutesByFullPath {
   '/employee/attendance': typeof EmployeeAttendanceRoute
   '/employee/chat': typeof EmployeeChatRoute
   '/employee/email-inbox': typeof EmployeeEmailInboxRoute
+  '/employee/kpis': typeof EmployeeKpisRoute
   '/employee/leads': typeof EmployeeLeadsRouteWithChildren
   '/employee/notes': typeof EmployeeNotesRoute
   '/employee/notifications': typeof EmployeeNotificationsRouteWithChildren
@@ -760,6 +767,7 @@ export interface FileRoutesByTo {
   '/employee/attendance': typeof EmployeeAttendanceRoute
   '/employee/chat': typeof EmployeeChatRoute
   '/employee/email-inbox': typeof EmployeeEmailInboxRoute
+  '/employee/kpis': typeof EmployeeKpisRoute
   '/employee/leads': typeof EmployeeLeadsRouteWithChildren
   '/employee/notes': typeof EmployeeNotesRoute
   '/employee/notifications': typeof EmployeeNotificationsRouteWithChildren
@@ -862,6 +870,7 @@ export interface FileRoutesById {
   '/employee/attendance': typeof EmployeeAttendanceRoute
   '/employee/chat': typeof EmployeeChatRoute
   '/employee/email-inbox': typeof EmployeeEmailInboxRoute
+  '/employee/kpis': typeof EmployeeKpisRoute
   '/employee/leads': typeof EmployeeLeadsRouteWithChildren
   '/employee/notes': typeof EmployeeNotesRoute
   '/employee/notifications': typeof EmployeeNotificationsRouteWithChildren
@@ -966,6 +975,7 @@ export interface FileRouteTypes {
     | '/employee/attendance'
     | '/employee/chat'
     | '/employee/email-inbox'
+    | '/employee/kpis'
     | '/employee/leads'
     | '/employee/notes'
     | '/employee/notifications'
@@ -1062,6 +1072,7 @@ export interface FileRouteTypes {
     | '/employee/attendance'
     | '/employee/chat'
     | '/employee/email-inbox'
+    | '/employee/kpis'
     | '/employee/leads'
     | '/employee/notes'
     | '/employee/notifications'
@@ -1163,6 +1174,7 @@ export interface FileRouteTypes {
     | '/employee/attendance'
     | '/employee/chat'
     | '/employee/email-inbox'
+    | '/employee/kpis'
     | '/employee/leads'
     | '/employee/notes'
     | '/employee/notifications'
@@ -1548,6 +1560,13 @@ declare module '@tanstack/react-router' {
       path: '/leads'
       fullPath: '/employee/leads'
       preLoaderRoute: typeof EmployeeLeadsRouteImport
+      parentRoute: typeof EmployeeRoute
+    }
+    '/employee/kpis': {
+      id: '/employee/kpis'
+      path: '/kpis'
+      fullPath: '/employee/kpis'
+      preLoaderRoute: typeof EmployeeKpisRouteImport
       parentRoute: typeof EmployeeRoute
     }
     '/employee/email-inbox': {
@@ -2166,6 +2185,7 @@ interface EmployeeRouteChildren {
   EmployeeAttendanceRoute: typeof EmployeeAttendanceRoute
   EmployeeChatRoute: typeof EmployeeChatRoute
   EmployeeEmailInboxRoute: typeof EmployeeEmailInboxRoute
+  EmployeeKpisRoute: typeof EmployeeKpisRoute
   EmployeeLeadsRoute: typeof EmployeeLeadsRouteWithChildren
   EmployeeNotesRoute: typeof EmployeeNotesRoute
   EmployeeNotificationsRoute: typeof EmployeeNotificationsRouteWithChildren
@@ -2183,6 +2203,7 @@ const EmployeeRouteChildren: EmployeeRouteChildren = {
   EmployeeAttendanceRoute: EmployeeAttendanceRoute,
   EmployeeChatRoute: EmployeeChatRoute,
   EmployeeEmailInboxRoute: EmployeeEmailInboxRoute,
+  EmployeeKpisRoute: EmployeeKpisRoute,
   EmployeeLeadsRoute: EmployeeLeadsRouteWithChildren,
   EmployeeNotesRoute: EmployeeNotesRoute,
   EmployeeNotificationsRoute: EmployeeNotificationsRouteWithChildren,

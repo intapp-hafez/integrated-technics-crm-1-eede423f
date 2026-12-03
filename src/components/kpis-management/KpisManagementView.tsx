@@ -76,6 +76,8 @@ import {
   LearningDevelopmentTab,
   QuarterlyReviewTab,
 } from "@/components/kpis-management/KpiSubTabsPart2";
+import { AdminKpiEnginePanel } from "@/components/kpi-engine/AdminKpiEnginePanel";
+import { ManagerKpiEvaluatePanel } from "@/components/kpi-engine/ManagerKpiEvaluatePanel";
 
 const EVAL_STORAGE_KEY = "int_crm_kpi_evaluations_v1";
 
@@ -86,6 +88,7 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
   const isManagerMode = mode === "manager";
   const currentYear = new Date().getFullYear();
 
+  const [workspace, setWorkspace] = useState<"engine" | "scorecard">("engine");
   const [tab, setTab] = useState<KpiTabKey>("overview");
   const [period, setPeriod] = useState<PeriodKey>("full_year");
   const [sectorFilter, setSectorFilter] = useState<string>("all");
@@ -766,6 +769,34 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-border bg-secondary/70 p-0.5">
+            <button
+              onClick={() => setWorkspace("engine")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
+                workspace === "engine"
+                  ? "bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {isManagerMode
+                ? isAr
+                  ? "تقييم مؤشرات الفريق"
+                  : "Evaluate Team KPIs"
+                : isAr
+                  ? "محرك المؤشرات والاعتمادات"
+                  : "KPI Metrics & Approvals"}
+            </button>
+            <button
+              onClick={() => setWorkspace("scorecard")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
+                workspace === "scorecard"
+                  ? "bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {isAr ? "بطاقة أداء المبيعات" : "Sales Scorecard"}
+            </button>
+          </div>
           <select
             value={period}
             onChange={(e) => setPeriod(e.target.value as PeriodKey)}
@@ -825,8 +856,24 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
         </div>
       </div>
 
-      {/* 10 Sub-Navigation Tabs matching kpis-plan */}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
+      {workspace === "engine" ? (
+        isManagerMode ? (
+          <ManagerKpiEvaluatePanel
+            isAr={isAr}
+            salesStaff={salesStaff}
+            currentProfileId={currentProfile?.id}
+          />
+        ) : (
+          <AdminKpiEnginePanel
+            isAr={isAr}
+            salesStaff={salesStaff}
+            currentProfileId={currentProfile?.id}
+          />
+        )
+      ) : (
+        <>
+          {/* 10 Sub-Navigation Tabs matching kpis-plan */}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
         <div className="flex flex-wrap items-center gap-1 rounded-2xl bg-secondary/70 p-1">
           {navTabs.map((item) => {
             const Icon = item.icon;
@@ -1658,6 +1705,8 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
               </div>
             </div>
           )}
+        </>
+      )}
         </>
       )}
     </AppShell>

@@ -80,6 +80,7 @@ export const en = {
   employeePanel: "Employee Panel",
   backToLogin: "Back to login",
   kpis: "KPIs",
+  myKpis: "My KPIs",
   kpisSetup: "KPIs Setup",
   kpisManagement: "KPIs Management",
   today: "Today",

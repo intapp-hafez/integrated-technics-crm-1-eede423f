@@ -82,6 +82,7 @@ export const ar: Dict = {
   employeePanel: "لوحة الموظف",
   backToLogin: "العودة لتسجيل الدخول",
   kpis: "المؤشرات الرئيسية",
+  myKpis: "مؤشرات أدائي",
   kpisSetup: "إعدادات مؤشرات الأداء",
   kpisManagement: "إدارة مؤشرات الأداء",
   today: "اليوم",
