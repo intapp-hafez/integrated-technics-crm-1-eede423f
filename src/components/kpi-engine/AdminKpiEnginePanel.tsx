@@ -5,6 +5,7 @@ import {
   useKpiEngine,
   EVAL_STATUS_META,
   calculateWeightedEvaluationScore,
+  getStandardCrmMetrics,
   type KpiMetricDef,
   type KpiPeriodDef,
   type KpiValueType,
@@ -176,6 +177,31 @@ export function AdminKpiEnginePanel({
       ...prev,
       metrics: prev.metrics.map((x) => (x.id === m.id ? { ...x, status: nextStatus } : x)),
     }));
+  };
+
+  const handleLoadStandardMetrics = async () => {
+    const presets = getStandardCrmMetrics();
+    const existingCodes = new Set(state.metrics.map((m) => m.code));
+    const missing = presets
+      .filter((p) => !existingCodes.has(p.code))
+      .map((p) => ({ ...p, id: crypto.randomUUID() }));
+
+    if (missing.length === 0) {
+      toast.info(isAr ? "جميع المؤشرات القياسية مضافة بالفعل" : "All 12 standard CRM metrics are already loaded");
+      return;
+    }
+
+    if (usingDb) {
+      await supabase.from("crm_kpi_metrics" as any).insert(
+        missing.map((m) => ({ ...m, created_by: currentProfileId || null })),
+      );
+    }
+    updateState((prev) => ({ ...prev, metrics: [...missing, ...prev.metrics] }));
+    toast.success(
+      isAr
+        ? `تمت إضافة ${missing.length} مؤشرات CRM قياسية`
+        : `Added ${missing.length} standard CRM KPI metrics`,
+    );
   };
 
   const handleCreatePeriod = async () => {
@@ -464,6 +490,7 @@ export function AdminKpiEnginePanel({
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
             {/* Create New KPI Metric Form */}
             <div className="lg:col-span-2 rounded-2xl border border-border/70 bg-card p-6 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/10 text-orange-600">
                   <Plus className="h-5 w-5" />
@@ -479,6 +506,15 @@ export function AdminKpiEnginePanel({
                   </p>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={handleLoadStandardMetrics}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-orange-500/40 bg-orange-500/10 px-3 py-1.5 text-xs font-bold text-orange-600 hover:bg-orange-500/20"
+              >
+                <Layers className="h-3.5 w-3.5" />
+                {isAr ? "تحميل مؤشرات CRM القياسية" : "+ Load Standard CRM Metrics"}
+              </button>
+            </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
