@@ -898,7 +898,7 @@ function AdminDashboard() {
             }
             icon={Clock}
             watermark={Clock}
-            accent="danger"
+            accent="purple"
             delta={-11}
           />
         </div>

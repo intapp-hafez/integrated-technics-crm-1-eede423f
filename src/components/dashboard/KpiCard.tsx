@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowDownRight, ArrowUpRight, Minus, type LucideIcon } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Minus, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 
 interface Props {
   label: string;
@@ -64,16 +64,16 @@ const gradientThemes = {
     watermarkColor: "text-white/15",
   },
   purple: {
-    card: "bg-gradient-to-br from-[#b324d7] via-[#9c1ab7] to-[#7b1fa2] text-white shadow-[0_10px_25px_-5px_rgba(156,26,183,0.4)] border-purple-400/30",
+    card: "bg-gradient-to-br from-[#d946ef] via-[#b324d7] to-[#7b1fa2] text-white shadow-[0_10px_25px_-5px_rgba(192,38,211,0.4)] border-fuchsia-300/30",
     topBar: "bg-white/30",
-    iconBg: "bg-white/20 text-white backdrop-blur-xs shadow-inner",
-    label: "text-white/90",
+    iconBg: "bg-white/20 text-white border border-white/25 backdrop-blur-xs shadow-inner",
+    label: "text-white/95",
     value: "text-white drop-shadow-xs",
-    subText: "text-white/80",
+    subText: "text-white/85",
     borderDivider: "border-white/15",
     glow: "bg-white/10",
-    badgeBg: "bg-white/20 text-white backdrop-blur-xs border-white/25",
-    watermarkColor: "text-white/15",
+    badgeBg: "bg-white text-emerald-600 shadow-xs border-white/80",
+    watermarkColor: "text-white/20",
   },
   danger: {
     card: "bg-gradient-to-br from-[#ff5252] via-[#f44336] to-[#c62828] text-white shadow-[0_10px_25px_-5px_rgba(244,67,54,0.4)] border-rose-400/30",
@@ -273,10 +273,42 @@ export function KpiCard({
         />
       )}
 
+      {/* Glossy flowing wave graphic for gradient cards */}
+      {variant === "gradient" && (
+        <svg
+          viewBox="0 0 320 96"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-20 w-full opacity-35"
+        >
+          <path
+            d="M0,78 C75,88 135,54 205,42 C255,34 290,18 320,8 L320,96 L0,96 Z"
+            fill="url(#kpi-wave-grad-1)"
+          />
+          <path
+            d="M0,92 C90,74 165,78 235,52 C275,37 300,34 320,28 L320,96 L0,96 Z"
+            fill="url(#kpi-wave-grad-2)"
+          />
+          <defs>
+            <linearGradient id="kpi-wave-grad-1" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.1" />
+              <stop offset="100%" stopColor="#ffffff" stopOpacity="0.45" />
+            </linearGradient>
+            <linearGradient id="kpi-wave-grad-2" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.05" />
+              <stop offset="100%" stopColor="#ffffff" stopOpacity="0.35" />
+            </linearGradient>
+          </defs>
+        </svg>
+      )}
+
       {/* Decorative watermark icon in bottom-right corner */}
       {WatermarkIcon && (
-        <div className={`pointer-events-none absolute -bottom-2 -end-2 ${compact ? "h-16 w-16" : "h-24 w-24"} transition-transform duration-300 group-hover:scale-110 ${theme.watermarkColor}`}>
-          <WatermarkIcon className="h-full w-full stroke-[1.2]" />
+        <div
+          className={`pointer-events-none absolute ${
+            variant === "gradient" ? "bottom-3 end-3 h-16 w-16" : "-bottom-2 -end-2"
+          } ${compact ? "h-14 w-14" : variant === "gradient" ? "" : "h-24 w-24"} transition-transform duration-300 group-hover:scale-110 ${theme.watermarkColor}`}
+        >
+          <WatermarkIcon className="h-full w-full stroke-[1.35]" />
         </div>
       )}
 
@@ -287,31 +319,55 @@ export function KpiCard({
 
       <div className="relative z-10">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div
-              className={`flex ${compact ? "h-7 w-7 rounded-lg" : "h-9 w-9 rounded-xl"} shrink-0 items-center justify-center transition-transform duration-200 group-hover:scale-105 ${theme.iconBg}`}
+              className={`flex ${compact ? "h-7 w-7 rounded-lg" : "h-8 w-8 rounded-lg"} shrink-0 items-center justify-center transition-transform duration-200 group-hover:scale-105 ${theme.iconBg}`}
             >
-              <Icon className={compact ? "h-3.5 w-3.5" : "h-4.5 w-4.5"} />
+              <Icon className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
             </div>
-            <p className={`${compact ? "text-[10px]" : "text-[11px]"} font-black uppercase tracking-wider truncate ${theme.label}`}>
+            <p className={`${compact ? "text-[10px]" : "text-[11px]"} font-extrabold uppercase tracking-wider truncate ${theme.label}`}>
               {label}
             </p>
           </div>
         </div>
 
-        <p className={`${compact ? "mt-2 text-2xl" : "mt-3 text-3xl sm:text-4xl"} font-display font-extrabold tracking-tight truncate ${theme.value}`}>
+        <p className={`${compact ? "mt-2 text-2xl" : "mt-2.5 text-3xl sm:text-[34px]"} font-display font-extrabold tracking-tight leading-none truncate ${theme.value}`}>
           {value}
         </p>
       </div>
 
       {(typeof delta === "number" || subText) && (
-        <div className={`relative z-10 ${compact ? "mt-2.5 pt-2" : "mt-4 pt-3"} border-t ${theme.borderDivider}`}>
+        <div
+          className={`relative z-10 ${
+            variant === "gradient"
+              ? "mt-3.5"
+              : `${compact ? "mt-2.5 pt-2" : "mt-4 pt-3"} border-t ${theme.borderDivider}`
+          }`}
+        >
           {typeof delta === "number" && (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <div className={variant === "gradient" ? "flex flex-col items-start gap-1.5" : "flex flex-wrap items-center gap-1.5 text-xs"}>
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${theme.badgeBg}`}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                  variant === "gradient"
+                    ? `bg-white shadow-xs ${
+                        positive
+                          ? "text-emerald-600"
+                          : isNeutral
+                            ? "text-slate-600"
+                            : "text-rose-600"
+                      }`
+                    : `border ${theme.badgeBg}`
+                }`}
               >
-                {positive ? (
+                {variant === "gradient" ? (
+                  positive ? (
+                    <TrendingUp className="h-3 w-3" />
+                  ) : isNeutral ? (
+                    <Minus className="h-3 w-3" />
+                  ) : (
+                    <TrendingDown className="h-3 w-3" />
+                  )
+                ) : positive ? (
                   <ArrowUpRight className="h-3 w-3" />
                 ) : isNeutral ? (
                   <Minus className="h-3 w-3" />
@@ -320,13 +376,13 @@ export function KpiCard({
                 )}
                 {delta > 0 ? `+${delta}%` : `${delta}%`}
               </span>
-              <span className={`text-[11px] font-normal ${theme.subText}`}>
+              <span className={`text-[11px] font-medium ${theme.subText}`}>
                 {comparisonText || "vs. previous 30 days"}
               </span>
             </div>
           )}
           {subText && (
-            <div className={`${compact ? "text-[11px]" : "text-xs"} font-medium leading-snug ${theme.subText}`}>
+            <div className={`${typeof delta === "number" ? "mt-1" : ""} ${compact ? "text-[11px]" : "text-xs"} font-medium leading-snug ${theme.subText}`}>
               {subText}
             </div>
           )}
