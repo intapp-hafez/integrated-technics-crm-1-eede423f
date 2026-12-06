@@ -900,15 +900,6 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
                 );
               })}
             </div>
-
-            {!isManagerMode && (
-              <Link
-                to="/admin/kpis"
-                className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-orange-600 hover:underline dark:text-orange-400"
-              >
-                {isAr ? "إعداد أوزان المؤشرات" : "KPI Weights Setup →"}
-              </Link>
-            )}
           </div>
 
       {isLoading ? (

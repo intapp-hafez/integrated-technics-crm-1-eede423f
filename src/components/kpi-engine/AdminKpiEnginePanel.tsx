@@ -11,6 +11,7 @@ import {
   type KpiValueType,
   type KpiDirection,
 } from "@/lib/kpi-engine";
+import { KpisWeightsSetupPanel } from "./KpisWeightsSetupPanel";
 import {
   Plus,
   Layers,
@@ -33,9 +34,10 @@ import {
   Star,
   ChevronDown,
   Pencil,
+  Settings,
 } from "lucide-react";
 
-type EngineSubTab = "metrics" | "periods" | "approvals";
+type EngineSubTab = "metrics" | "periods" | "approvals" | "setup";
 
 export function AdminKpiEnginePanel({
   isAr,
@@ -553,6 +555,7 @@ export function AdminKpiEnginePanel({
                 ar: `الاعتمادات${pendingApprovalsCount > 0 ? ` (${pendingApprovalsCount})` : ""}`,
                 icon: ShieldCheck,
               },
+              { key: "setup", en: "KPIs Setup", ar: "إعدادات الأوزان", icon: Settings },
             ] as const
           ).map((t) => {
             const Icon = t.icon;
@@ -1476,6 +1479,11 @@ export function AdminKpiEnginePanel({
           </div>
         </div>
       )}
+
+      {/* =====================================================================
+          SUB-TAB 4: KPIs WEIGHTS SETUP (combined from /admin/kpis)
+         ===================================================================== */}
+      {subTab === "setup" && <KpisWeightsSetupPanel />}
 
       {/* Mandatory Reason Modal for Return / Reject */}
       {reviewModal && (

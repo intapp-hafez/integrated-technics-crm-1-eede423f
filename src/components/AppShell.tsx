@@ -79,7 +79,7 @@ const adminNav: NavItem[] = [
   { to: "/admin/security", icon: ShieldCheck, key: "securityCenter" as any },
   { to: "/admin/settings", icon: Settings, key: "settings" },
   { to: "/admin/kpis-management", icon: Target, key: "kpisManagement" as any },
-  { to: "/admin/kpis", icon: Settings, key: "kpisSetup" as any },
+  // { to: "/admin/kpis", icon: Settings, key: "kpisSetup" as any },
   { to: "/admin/todo", icon: ListTodo, key: "toDoList" as any },
 ];
 
