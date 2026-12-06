@@ -74,13 +74,13 @@ const adminNav: NavItem[] = [
   { to: "/admin/advanced-reports", icon: BarChart3, key: "advancedReports" as any },
   { to: "/admin/reports/inactive-leads", icon: AlertTriangle, key: "inactiveLeadsReport" as any },
   { to: "/admin/inactive-staff", icon: UserX, key: "inactiveStaff" as any },
-  { to: "/admin/chat", icon: MessageSquare, key: "chat" as any },
-  { to: "/admin/email-inbox", icon: Inbox, key: "emailInbox" as any },
-  { to: "/admin/security", icon: ShieldCheck, key: "securityCenter" as any },
   { to: "/admin/settings", icon: Settings, key: "settings" },
   { to: "/admin/kpis-management", icon: Target, key: "kpisManagement" as any },
   // { to: "/admin/kpis", icon: Settings, key: "kpisSetup" as any },
-  { to: "/admin/todo", icon: ListTodo, key: "toDoList" as any },
+  { to: "/admin/chat", icon: MessageSquare, key: "chat" as any, group: "more" },
+  { to: "/admin/email-inbox", icon: Inbox, key: "emailInbox" as any, group: "more" },
+  { to: "/admin/security", icon: ShieldCheck, key: "securityCenter" as any, group: "more" },
+  { to: "/admin/todo", icon: ListTodo, key: "toDoList" as any, group: "more" },
 ];
 
 const employeeNav: NavItem[] = [
