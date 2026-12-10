@@ -13,7 +13,7 @@ import {
   StageTransitionDialog,
   type StageTransitionPayload,
 } from "@/components/pipeline/StageTransitionDialog";
-import { actions, useStoreState, getLeadProbability } from "@/lib/store";
+import { actions, useStoreState, getLeadProbability, canUserApproveLeads } from "@/lib/store";
 import { useRole } from "@/lib/role";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -119,7 +119,7 @@ export function LeadDetailsPage({ leadId }: { leadId: string }) {
     (typeof window !== "undefined" && window.location.pathname.startsWith("/finance")) ||
     Boolean(router.state?.location?.pathname?.startsWith("/finance"));
   const isAdmin = role === "admin";
-  const { profile } = useAuth();
+  const { user: authUser, profile } = useAuth();
   const user = {
     name: profile?.full_name_en || profile?.full_name_ar || "",
     role: t(role as any),
@@ -618,7 +618,12 @@ export function LeadDetailsPage({ leadId }: { leadId: string }) {
                   : "This lead has met all requirements, and an employee has requested to mark it as Won. Pending admin approval."}
               </p>
             </div>
-            {isAdmin && (
+            {canUserApproveLeads(
+              isAdmin,
+              authUser?.id,
+              profile?.id,
+              settings?.leadApprovalConfig?.authorizedAdminIds,
+            ) && (
               <button
                 onClick={() => actions.approveWon(lead.id, user.name)}
                 className="shrink-0 rounded-lg bg-amber-600 px-4 py-2 text-sm font-bold text-white hover:bg-amber-700 transition-colors shadow-sm"

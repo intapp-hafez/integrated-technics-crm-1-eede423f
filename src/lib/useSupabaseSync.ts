@@ -116,7 +116,10 @@ export function useSupabaseSync() {
           .order("created_at", { ascending: false }),
         supabase.from("activity_types_config").select("*").order("label_en"),
         supabase.from("registered_accounts").select("*").order("created_at", { ascending: false }),
-        supabase.from("system_settings").select("*").eq("key", "registered_accounts_public").maybeSingle(),
+        supabase
+          .from("system_settings")
+          .select("*")
+          .in("key", ["registered_accounts_public", "lead_approval_config"]),
         supabase.from("consultants" as any).select("*").order("created_at", { ascending: false }),
       ]);
       return {
@@ -172,12 +175,15 @@ export function useSupabaseSync() {
       "activities",
       "projects",
       "project_members",
+      "project_requests",
+      "quotations",
       "history",
       "notifications",
       "catalog_items",
       "catalog_categories",
       "lead_catalog_items",
       "activity_types_config",
+      "pipeline_stages",
       "registered_accounts",
       "system_settings",
       "consultants",
@@ -737,7 +743,7 @@ export function useSupabaseSync() {
       ...(profileSlice ? { profile: profileSlice as any } : {}),
       settings: {
         ...(locations ? { locations } : {}),
-        ...(stages ? { stages } : {}),
+        ...(stages ? { stages, statuses: stages.map((s) => s.key) } : {}),
         departments: (data.departments as any[]).map((d) => ({
           id: d.id,
           nameEn: d.name_en ?? "",
@@ -752,6 +758,19 @@ export function useSupabaseSync() {
         ...((data as any).activityTypesConfig?.length
           ? { activityTypes: (data as any).activityTypesConfig.map((t: any) => t.label_en) }
           : {}),
+        ...(() => {
+          const rows = Array.isArray((data as any).systemSettings)
+            ? (data as any).systemSettings
+            : (data as any).systemSettings
+              ? [(data as any).systemSettings]
+              : [];
+          const approvalRow = rows.find((r: any) => r?.key === "lead_approval_config");
+          const rawVal = approvalRow?.value;
+          const ids = Array.isArray(rawVal?.authorizedAdminIds)
+            ? rawVal.authorizedAdminIds.filter((x: any) => typeof x === "string")
+            : [];
+          return approvalRow ? { leadApprovalConfig: { authorizedAdminIds: ids } } : {};
+        })(),
       } as any,
       projectRequests: (data as any).projectRequests ?? [],
       adminTasks: ((data as any).adminTasks ?? []).map((t: any) => ({
@@ -775,7 +794,15 @@ export function useSupabaseSync() {
         owner: a.owner,
         createdAt: a.created_at,
       })),
-      registeredAccountsPublic: (data as any).systemSettings?.value === true,
+      registeredAccountsPublic: (() => {
+        const rows = Array.isArray((data as any).systemSettings)
+          ? (data as any).systemSettings
+          : (data as any).systemSettings
+            ? [(data as any).systemSettings]
+            : [];
+        const regRow = rows.find((r: any) => r?.key === "registered_accounts_public");
+        return regRow?.value === true;
+      })(),
       catalogItems: ((data as any).catalogItems ?? []).map((i: any) => ({
         id: i.id,
         name: i.name,

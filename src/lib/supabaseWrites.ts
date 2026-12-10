@@ -48,6 +48,68 @@ export async function sbRemoveActivityType(t: string) {
   if (error) warn("remove activity type", error);
 }
 
+const stageColorTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+export async function sbRenameStage(key: string, label: string, lang?: string) {
+  if (!currentUserId) return;
+  const patch = lang === "ar" ? { label_ar: label } : { label_en: label };
+  const { error } = await supabase.from("pipeline_stages").update(patch).eq("key", key);
+  if (error) warn("rename stage", error);
+}
+
+export function sbSetStageColor(key: string, color: string) {
+  if (!currentUserId) return;
+  const prev = stageColorTimers.get(key);
+  if (prev) clearTimeout(prev);
+  stageColorTimers.set(
+    key,
+    setTimeout(async () => {
+      stageColorTimers.delete(key);
+      const { error } = await supabase.from("pipeline_stages").update({ color }).eq("key", key);
+      if (error) warn("update stage color", error);
+    }, 250),
+  );
+}
+
+export async function sbReorderStages(stages: { key: string }[]) {
+  if (!currentUserId) return;
+  await Promise.all(
+    stages.map((st, idx) =>
+      supabase
+        .from("pipeline_stages")
+        .update({ sort_order: idx + 1 })
+        .eq("key", st.key)
+        .then(({ error }) => {
+          if (error) warn(`reorder stage ${st.key}`, error);
+        }),
+    ),
+  );
+}
+
+export async function sbAddStage(stage: {
+  key: string;
+  label: string;
+  color: string;
+  sortOrder: number;
+  lang?: string;
+}) {
+  if (!currentUserId) return;
+  const { error } = await supabase.from("pipeline_stages").insert({
+    key: stage.key,
+    label_en: stage.label,
+    label_ar: stage.lang === "ar" ? stage.label : null,
+    color: stage.color,
+    sort_order: stage.sortOrder,
+  });
+  if (error) warn("add stage", error);
+}
+
+export async function sbRemoveStage(key: string) {
+  if (!currentUserId) return;
+  const { error } = await supabase.from("pipeline_stages").delete().eq("key", key);
+  if (error) warn("remove stage", error);
+}
+
 // ---------------- Leads ----------------
 export async function sbAddLead(id: string, l: Omit<Lead, "id" | "updatedAt">) {
   if (!currentUserId) return;
@@ -933,6 +995,23 @@ export async function sbSetRegisteredAccountsPublic(isPublic: boolean) {
     value: isPublic,
   });
   if (error) warn("set registered accounts public", error);
+}
+
+export async function sbSaveLeadApprovalConfig(authorizedAdminIds: string[]): Promise<boolean> {
+  if (!currentUserId) return false;
+  const { error } = await supabase.from("system_settings" as any).upsert(
+    {
+      key: "lead_approval_config",
+      value: { authorizedAdminIds },
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "key" },
+  );
+  if (error) {
+    warn("save lead approval config", error);
+    return false;
+  }
+  return true;
 }
 
 // ---------------- Admin Tasks ----------------

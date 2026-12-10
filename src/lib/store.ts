@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { toast } from "sonner";
 import {
   leads,
   activities,
@@ -314,6 +315,10 @@ export interface PositionItem {
   nameAr: string;
 }
 
+export interface LeadApprovalConfig {
+  authorizedAdminIds: string[];
+}
+
 interface Settings {
   statuses: string[];
   stages: PipelineStageDef[];
@@ -325,6 +330,7 @@ interface Settings {
   departments: DepartmentItem[];
   positions: PositionItem[];
   workdayHours: number;
+  leadApprovalConfig?: LeadApprovalConfig;
 }
 
 export interface ProjectRequest {
@@ -923,6 +929,12 @@ function persist() {
     localStorage.setItem("int-crm:users", JSON.stringify(state.users));
     localStorage.setItem("int-crm:permissions", JSON.stringify(state.settings.permissions));
     localStorage.setItem("int-crm:workdayHours", JSON.stringify(state.settings.workdayHours));
+    localStorage.setItem("int-crm:stages", JSON.stringify(state.settings.stages));
+    localStorage.setItem("int-crm:statuses", JSON.stringify(state.settings.statuses));
+    localStorage.setItem(
+      "int-crm:leadApprovalConfig",
+      JSON.stringify(state.settings.leadApprovalConfig ?? { authorizedAdminIds: [] }),
+    );
     localStorage.setItem("int-crm:notifications", JSON.stringify(state.notifications));
     localStorage.setItem("int-crm:consultants", JSON.stringify(state.consultants));
   } catch {
@@ -951,6 +963,12 @@ function hydrateFromStorage() {
       locations: loadPersisted("int-crm:locations", state.settings.locations),
       permissions: loadPersisted("int-crm:permissions", state.settings.permissions),
       workdayHours: loadPersisted("int-crm:workdayHours", state.settings.workdayHours),
+      stages: loadPersisted("int-crm:stages", state.settings.stages),
+      statuses: loadPersisted("int-crm:statuses", state.settings.statuses),
+      leadApprovalConfig: loadPersisted(
+        "int-crm:leadApprovalConfig",
+        state.settings.leadApprovalConfig ?? { authorizedAdminIds: [] },
+      ),
     },
     leadDistricts: loadPersisted("int-crm:leadDistricts", state.leadDistricts),
     projectLocations: loadPersisted("int-crm:projectLocations", state.projectLocations),
@@ -994,6 +1012,18 @@ function pushNotificationInternal(
 ) {
   const notif: AppNotification = { id: id("N"), ts: now(), unread: n.unread ?? true, ...n };
   set((s) => ({ ...s, notifications: [notif, ...s.notifications].slice(0, 100) }));
+}
+
+export function canUserApproveLeads(
+  isAdmin: boolean,
+  userId?: string | null,
+  profileId?: string | null,
+  authorizedAdminIds?: string[],
+): boolean {
+  if (!isAdmin) return false;
+  const list = authorizedAdminIds ?? state.settings.leadApprovalConfig?.authorizedAdminIds ?? [];
+  if (list.length === 0) return true;
+  return Boolean((userId && list.includes(userId)) || (profileId && list.includes(profileId)));
 }
 
 export function getProbabilityForStatus(status: string): number | undefined {
@@ -1046,6 +1076,8 @@ export const actions = {
       module: "lead",
       actor,
       target: company || leadId,
+      targetTable: "leads",
+      targetId: leadId,
       action: "Requested Won Approval",
       details: "Awaiting admin approval",
     });
@@ -1066,6 +1098,15 @@ export const actions = {
     }
   },
   approveWon(leadId: string, actor?: string) {
+    const authList = state.settings.leadApprovalConfig?.authorizedAdminIds ?? [];
+    if (authList.length > 0) {
+      const uid = sb.getCurrentUserId();
+      const pid = sb.getCurrentProfileId();
+      if (!((uid && authList.includes(uid)) || (pid && authList.includes(pid)))) {
+        toast.error("You are not authorized to approve leads.");
+        return;
+      }
+    }
     let company = "";
     let ownerName = "";
     set((s) => {
@@ -1094,6 +1135,8 @@ export const actions = {
       module: "pipeline",
       actor,
       target: company || leadId,
+      targetTable: "leads",
+      targetId: leadId,
       action: "Approved Won",
       details: "Admin approved the won stage",
     });
@@ -1142,8 +1185,10 @@ export const actions = {
         module: "pipeline",
         actor,
         target: company || leadId,
+        targetTable: "leads",
+        targetId: leadId,
         action: `Moved to ${label(to)}`,
-        details: `${label(from)} â†’ ${label(to)}`,
+        details: `${label(from)} → ${label(to)}`,
       });
       const prob = getProbabilityForStatus(to);
       const payload: any = { status: to };
@@ -1171,6 +1216,8 @@ export const actions = {
       module: "lead",
       actor: (author ?? state.profile?.name ?? "System") as string,
       target: company,
+      targetTable: "leads",
+      targetId: leadId,
       action: "Added note",
       details: text.slice(0, 80),
     });
@@ -1495,20 +1542,23 @@ export const actions = {
       action: "Deleted automation rule",
     });
   },
-  renameStage(key: string, label: string) {
+  renameStage(key: string, label: string, lang?: string) {
+    const lbl = label.trim();
+    if (!lbl) return;
     set((s) => ({
       ...s,
       settings: {
         ...s.settings,
-        stages: s.settings.stages.map((st) => (st.key === key ? { ...st, label } : st)),
+        stages: s.settings.stages.map((st) => (st.key === key ? { ...st, label: lbl } : st)),
       },
     }));
+    void sb.sbRenameStage(key, lbl, lang);
     logHistory({
       module: "settings",
       actor: "System",
       target: "Pipeline",
       action: "Renamed stage",
-      details: `${key} â†’ ${label}`,
+      details: `${key} → ${lbl}`,
     });
   },
   setStageColor(key: string, color: string) {
@@ -1519,16 +1569,19 @@ export const actions = {
         stages: s.settings.stages.map((st) => (st.key === key ? { ...st, color } : st)),
       },
     }));
+    sb.sbSetStageColor(key, color);
   },
   reorderStages(fromIdx: number, toIdx: number, actor?: string) {
     if (fromIdx === toIdx) return;
     let movedLabel = "";
+    let reordered: PipelineStageDef[] | null = null;
     set((s) => {
       const next = [...s.settings.stages];
       if (fromIdx < 0 || fromIdx >= next.length || toIdx < 0 || toIdx >= next.length) return s;
       const [m] = next.splice(fromIdx, 1);
       movedLabel = m.label;
       next.splice(toIdx, 0, m);
+      reordered = next;
       return {
         ...s,
         settings: {
@@ -1538,15 +1591,17 @@ export const actions = {
         },
       };
     });
+    if (!reordered) return;
+    void sb.sbReorderStages(reordered);
     logHistory({
       module: "settings",
       actor,
       target: "Pipeline",
       action: "Reordered stages",
-      details: `${movedLabel} â†’ position ${toIdx + 1}`,
+      details: `${movedLabel} → position ${toIdx + 1}`,
     });
   },
-  addStatus(label: string) {
+  addStatus(label: string, lang?: string) {
     const lbl = label.trim();
     if (!lbl) return;
     const key = lbl
@@ -1554,6 +1609,7 @@ export const actions = {
       .replace(/[^a-z0-9]+/g, "_")
       .replace(/^_+|_+$/g, "");
     if (!key) return;
+    let added: { key: string; label: string; color: string; sortOrder: number } | null = null;
     set((s) => {
       if (s.settings.statuses.includes(key)) return s;
       const palette = [
@@ -1569,6 +1625,7 @@ export const actions = {
         "#14b8a6",
       ];
       const color = palette[s.settings.stages.length % palette.length];
+      added = { key, label: lbl, color, sortOrder: s.settings.stages.length + 1 };
       return {
         ...s,
         settings: {
@@ -1578,6 +1635,8 @@ export const actions = {
         },
       };
     });
+    if (!added) return;
+    void sb.sbAddStage({ ...(added as { key: string; label: string; color: string; sortOrder: number }), lang });
     logHistory({
       module: "settings",
       actor: "System",
@@ -1596,6 +1655,7 @@ export const actions = {
         stages: s.settings.stages.filter((st) => st.key !== key),
       },
     }));
+    void sb.sbRemoveStage(key);
     logHistory({
       module: "settings",
       actor: "System",
@@ -1603,6 +1663,30 @@ export const actions = {
       action: "Removed status",
       details: key,
     });
+  },
+  async setLeadApprovalConfig(authorizedAdminIds: string[], actor?: string): Promise<boolean> {
+    const clean = Array.from(new Set(authorizedAdminIds.filter(Boolean)));
+    set((s) => ({
+      ...s,
+      settings: {
+        ...s.settings,
+        leadApprovalConfig: { authorizedAdminIds: clean },
+      },
+    }));
+    const ok = await sb.sbSaveLeadApprovalConfig(clean);
+    if (ok) {
+      logHistory({
+        module: "settings",
+        actor: actor ?? state.profile?.name ?? "Admin",
+        target: "Lead Approvals",
+        action: "Updated approval configuration",
+        details:
+          clean.length === 0
+            ? "All admins authorized"
+            : `Restricted to ${clean.length} admin(s)`,
+      });
+    }
+    return ok;
   },
   setWorkdayHours(h: number) {
     const v = Math.max(1, Math.min(24, Number(h) || 8));

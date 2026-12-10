@@ -1,8 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { shortId } from "@/lib/utils";
 import { AppShell } from "@/components/AppShell";
 import { useI18n } from "@/lib/i18n";
-import { useStoreState, type HistoryModule } from "@/lib/store";
+import { useStoreState, type HistoryEntry, type HistoryModule } from "@/lib/store";
+import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useMemo, useState } from "react";
 import {
   Filter,
@@ -13,6 +14,7 @@ import {
   CalendarCheck,
   Settings as SettingsIcon,
   Search,
+  ShieldCheck,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/history")({
@@ -69,14 +71,61 @@ function fmtTime(iso: string) {
   return d.toLocaleString();
 }
 
+function fmtDateTime(iso?: string | null) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 function HistoryPage() {
-  const { t } = useI18n();
-  const { history } = useStoreState();
+  const { t, lang } = useI18n();
+  const isAr = lang === "ar";
+  const { history, leads, users } = useStoreState();
   const [mod, setMod] = useState<HistoryModule | "all">("all");
   const [q, setQ] = useState("");
   const [actor, setActor] = useState("all");
   const [page, setPage] = useState(1);
+  const [dbWonHistory, setDbWonHistory] = useState<HistoryEntry[]>([]);
   const pageSize = 15;
+
+  useEffect(() => {
+    let active = true;
+    supabase
+      .from("history")
+      .select("*")
+      .or('action_en.in.("Approved Won","Requested Won Approval"),action_en.ilike.%won%,details_en.ilike.%won%')
+      .order("created_at", { ascending: false })
+      .then(({ data }) => {
+        if (!active || !data) return;
+        const resolveActor = (actorId?: string | null) => {
+          if (!actorId) return "System";
+          const u = users.find((usr) => usr.profileId === actorId || usr.id === actorId);
+          return u?.name || actorId;
+        };
+        setDbWonHistory(
+          data.map((h: any) => ({
+            id: h.id,
+            ts: h.created_at,
+            module: h.module,
+            actor: resolveActor(h.actor_id),
+            target: (isAr ? h.target_ar || h.target_en : h.target_en || h.target_ar) ?? "",
+            targetId: h.target_id ?? undefined,
+            action: h.action_en ?? (isAr ? h.action_ar : h.action_en) ?? "",
+            details: (isAr ? h.details_ar || h.details_en : h.details_en || h.details_ar) ?? undefined,
+          })),
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [users, isAr]);
 
   const actors = useMemo(() => Array.from(new Set(history.map((h) => h.actor))), [history]);
   const filtered = useMemo(() => {
@@ -92,6 +141,88 @@ function HistoryPage() {
   useEffect(() => {
     setPage(1);
   }, [mod, q, actor]);
+
+  const approvedLeadsRows = useMemo(() => {
+    const mergedMap = new Map<string, HistoryEntry>();
+    for (const h of dbWonHistory) mergedMap.set(h.id, h);
+    for (const h of history) mergedMap.set(h.id, h);
+    const allHistory = Array.from(mergedMap.values()).sort(
+      (a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime(),
+    );
+
+    const requests = allHistory.filter((h) => h.action === "Requested Won Approval");
+    const wonNotes = allHistory.filter(
+      (h) => h.action === "Added note" && /^\[won\]/i.test(h.details ?? ""),
+    );
+    const approvals = allHistory.filter((h) => h.action === "Approved Won");
+
+    const norm = (v?: string | null) => (v ?? "").trim().toLowerCase();
+
+    const matchesLead = (entry: HistoryEntry, lead?: (typeof leads)[number], target?: string) => {
+      if (lead && entry.targetId) return entry.targetId === lead.id;
+      const et = norm(entry.target);
+      if (!et) return false;
+      if (lead) {
+        return (
+          et === norm(lead.company) ||
+          et === norm(lead.id) ||
+          et === norm(lead.code)
+        );
+      }
+      return Boolean(target && et === norm(target));
+    };
+
+    const rows = leads
+      .filter((lead) => lead.status === "won")
+      .map((lead) => {
+        const latestApproval = approvals.find((app) => matchesLead(app, lead));
+        const wonMove =
+          latestApproval ??
+          allHistory.find(
+            (h) =>
+              h.action !== "Requested Won Approval" &&
+              h.action !== "Added note" &&
+              matchesLead(h, lead) &&
+              /\bwon\b/i.test(`${h.action} ${h.details ?? ""}`),
+          );
+        const refTime = wonMove ? new Date(wonMove.ts).getTime() : NaN;
+        const matchingReq =
+          requests.find(
+            (r) =>
+              matchesLead(r, lead) &&
+              (Number.isNaN(refTime) || new Date(r.ts).getTime() <= refTime),
+          ) ??
+          wonNotes.find(
+            (r) =>
+              matchesLead(r, lead) &&
+              (Number.isNaN(refTime) || new Date(r.ts).getTime() <= refTime),
+          );
+        const leadAny = lead as any;
+        return {
+          id: wonMove?.id ?? `won-lead-${lead.id}`,
+          leadId: lead.id,
+          leadName: lead.code || lead.company || lead.id,
+          owner: lead.owner || matchingReq?.actor || "—",
+          requestedAt: matchingReq?.ts ?? null,
+          approvedAt: wonMove?.ts ?? leadAny.updatedAtIso ?? leadAny.createdAt ?? null,
+          approvedBy: wonMove?.actor || "—",
+        };
+      });
+
+    return rows
+      .sort((a, b) => {
+        const ta = a.approvedAt ? new Date(a.approvedAt).getTime() : 0;
+        const tb = b.approvedAt ? new Date(b.approvedAt).getTime() : 0;
+        return tb - ta;
+      })
+      .filter((row) => {
+        if (!q) return true;
+        return [row.leadName, row.owner, row.approvedBy]
+          .join(" ")
+          .toLowerCase()
+          .includes(q.toLowerCase());
+      });
+  }, [history, dbWonHistory, leads, q]);
 
   const totalPages = Math.ceil(filtered.length / pageSize);
   const paginated = useMemo(() => {
@@ -155,6 +286,68 @@ function HistoryPage() {
             </option>
           ))}
         </select>
+      </div>
+
+      {/* Approved Leads Table */}
+      <div className="mb-6 rounded-xl border border-border bg-card shadow-[var(--shadow-soft)] overflow-hidden">
+        <div className="flex items-center justify-between border-b border-border px-5 py-3">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <ShieldCheck className="h-4 w-4 text-emerald-600" />
+            <span>{isAr ? "الفرص المعتمدة (فوز)" : "Approved Leads"}</span>
+            <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-600">
+              {approvedLeadsRows.length}
+            </span>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border bg-muted/40 text-start text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <th className="px-5 py-3 text-start">{isAr ? "اسم الفرصة" : "Lead Name"}</th>
+                <th className="px-5 py-3 text-start">{isAr ? "المالك" : "Owner"}</th>
+                <th className="px-5 py-3 text-start">{isAr ? "تاريخ الطلب" : "Requested Date"}</th>
+                <th className="px-5 py-3 text-start">{isAr ? "تاريخ الاعتماد" : "Approved Date"}</th>
+                <th className="px-5 py-3 text-start">{isAr ? "تم الاعتماد بواسطة" : "Approved By"}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {approvedLeadsRows.map((row) => (
+                <tr key={row.id} className="hover:bg-muted/30 transition-colors">
+                  <td className="px-5 py-3 font-semibold text-foreground">
+                    {row.leadId ? (
+                      <Link
+                        to="/admin/leads/$leadId"
+                        params={{ leadId: row.leadId }}
+                        className="text-primary hover:underline"
+                      >
+                        {row.leadName}
+                      </Link>
+                    ) : (
+                      row.leadName
+                    )}
+                  </td>
+                  <td className="px-5 py-3 text-muted-foreground">{row.owner}</td>
+                  <td className="px-5 py-3 font-mono text-xs text-muted-foreground">
+                    {fmtDateTime(row.requestedAt)}
+                  </td>
+                  <td className="px-5 py-3 font-mono text-xs text-foreground">
+                    {fmtDateTime(row.approvedAt)}
+                  </td>
+                  <td className="px-5 py-3 font-medium text-emerald-700 dark:text-emerald-400">
+                    {row.approvedBy}
+                  </td>
+                </tr>
+              ))}
+              {approvedLeadsRows.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-5 py-8 text-center text-sm text-muted-foreground">
+                    {isAr ? "لا توجد فرص معتمدة حتى الآن" : "No approved leads recorded yet"}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div className="rounded-xl border border-border bg-card shadow-[var(--shadow-soft)]">

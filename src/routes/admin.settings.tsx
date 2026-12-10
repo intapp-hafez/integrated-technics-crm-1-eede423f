@@ -67,7 +67,8 @@ import {
 import { DepartmentsTab, PositionsTab } from "@/components/admin/settings/OrgTabs";
 import { ActivitiesMonitoringTab } from "@/components/admin/settings/ActivitiesMonitoringTab";
 import { BackupRestoreTab } from "@/components/admin/settings/BackupRestoreTab";
-import { Activity, Database } from "lucide-react";
+import { ApprovalConfigTab } from "@/components/admin/settings/ApprovalConfigTab";
+import { Activity, Database, UserCheck } from "lucide-react";
 
 export const Route = createFileRoute("/admin/settings")({
   component: SettingsPage,
@@ -75,27 +76,21 @@ export const Route = createFileRoute("/admin/settings")({
 });
 
 const TABS = [
-  { key: "statuses", label: "Lead Statuses", icon: Tag },
-  { key: "stages", label: "Pipeline Stages", icon: Workflow },
-  { key: "activities", label: "Activity Types", icon: CalendarCheck },
-  { key: "monitoring", label: "Activities Monitoring", icon: Activity },
-  { key: "workday", label: "Workday Hours", icon: Clock },
-  { key: "departments", label: "Departments", icon: Building2 },
-  { key: "positions", label: "Positions", icon: Briefcase },
-  { key: "locations", label: "Locations", icon: MapPin },
+  { key: "pipeline", label: "Pipeline & Statuses", icon: Workflow },
+  { key: "activities", label: "Activities & Workday", icon: CalendarCheck },
+  { key: "organization", label: "Organization & Locations", icon: Building2 },
   { key: "users", label: "Users & Permissions", icon: UsersIcon },
-  { key: "roles", label: "User Roles", icon: ShieldCheck },
+  { key: "approvals", label: "Approval Configuration", icon: UserCheck },
   { key: "automations", label: "Automations", icon: Zap },
   { key: "templates", label: "Notification Templates", icon: MessageSquare },
-  { key: "send", label: "Send Email", icon: Mail },
-  { key: "smtp", label: "SMTP / Email", icon: Mail },
+  { key: "email", label: "Email & SMTP", icon: Mail },
   { key: "backup", label: "Backup & Restore", icon: Database },
 ] as const;
 
 function SettingsPage() {
   const { t, lang } = useI18n();
   const { isAdmin } = useRole();
-  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("statuses");
+  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("pipeline");
 
   if (!isAdmin) {
     return (
@@ -143,75 +138,113 @@ function SettingsPage() {
               <button
                 key={it.key}
                 onClick={() => setTab(it.key)}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
-                  active ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-accent"
-                }`}
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${active ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-accent"
+                  }`}
               >
                 <Icon className="h-4 w-4" />
-                {t(
-                  it.key === "statuses"
-                    ? "leadStatuses"
-                    : it.key === "stages"
-                      ? "pipelineStages"
-                      : it.key === "activities"
-                        ? "activityTypes"
-                        : (it.key as any),
-                ) ?? it.label}
+                {it.key === "pipeline"
+                  ? lang === "ar"
+                    ? "المراحل والحالات"
+                    : "Pipeline & Statuses"
+                  : it.key === "activities"
+                    ? lang === "ar"
+                      ? "الأنشطة وساعات العمل"
+                      : "Activities & Workday"
+                    : it.key === "organization"
+                      ? lang === "ar"
+                        ? "الهيكل والمواقع"
+                        : "Organization & Locations"
+                      : it.key === "users"
+                        ? lang === "ar"
+                          ? "المستخدمون والأدوار والصلاحيات"
+                          : "Users & Permissions"
+                        : it.key === "email"
+                          ? lang === "ar"
+                            ? "البريد و SMTP"
+                            : "Email & SMTP"
+                          : (t(it.key as any) ?? it.label)}
               </button>
             );
           })}
         </aside>
 
         <div className="rounded-xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
-          {tab === "statuses" && <StatusesTab />}
-          {tab === "stages" && <StagesTab />}
-          {tab === "activities" && <ActivityTypesTab />}
-          {tab === "monitoring" && <ActivitiesMonitoringTab />}
-          {tab === "workday" && <WorkdayTab />}
-          {tab === "departments" && <DepartmentsTab />}
-          {tab === "positions" && <PositionsTab />}
-
-          {tab === "locations" && (
-            <section>
-              <Header title={t("locations")} hint={t("locationsDesc")} />
-              <LocationsEditor cities={undefined} />
-            </section>
+          {tab === "pipeline" && (
+            <div className="space-y-8">
+              <StatusesTab />
+              <div className="border-t border-border pt-8">
+                <StagesTab />
+              </div>
+            </div>
           )}
+          {tab === "activities" && (
+            <div className="space-y-8">
+              <ActivityTypesTab />
+              <div className="border-t border-border pt-8">
+                <ActivitiesMonitoringTab />
+              </div>
+              <div className="border-t border-border pt-8">
+                <WorkdayTab />
+              </div>
+            </div>
+          )}
+          {tab === "organization" && (
+            <div className="space-y-8">
+              <DepartmentsTab />
+              <div className="border-t border-border pt-8">
+                <PositionsTab />
+              </div>
+              <div className="border-t border-border pt-8">
+                <section>
+                  <Header title={t("locations")} hint={t("locationsDesc")} />
+                  <LocationsEditor cities={undefined} />
+                </section>
+              </div>
+            </div>
+          )}
+          {tab === "approvals" && <ApprovalConfigTab />}
 
           {tab === "users" && (
-            <section>
-              <Header
-                title="Users & Permissions"
-                hint="Manage users and configure allowed pages and CRUD operations per role."
-              />
-              <UsersEditor />
-              <div className="mt-8">
-                <h3 className="mb-3 font-display text-base font-bold text-foreground">
-                  Role permissions
-                </h3>
-                <PermissionsMatrix />
+            <div className="space-y-8">
+              <section>
+                <Header
+                  title="Users & Permissions"
+                  hint="Manage users and configure allowed pages and CRUD operations per role."
+                />
+                <UsersEditor />
+                <div className="mt-8">
+                  <h3 className="mb-3 font-display text-base font-bold text-foreground">
+                    Role permissions
+                  </h3>
+                  <PermissionsMatrix />
+                </div>
+              </section>
+              <div className="border-t border-border pt-8">
+                <section>
+                  <Header
+                    title={lang === "ar" ? "إدارة صلاحيات المستخدمين" : "User Roles Management"}
+                    hint={
+                      lang === "ar"
+                        ? "عيّن أو أزل الصلاحيات لكل مستخدم. يتم منع إزالة آخر مدير."
+                        : "Assign or remove roles per user. The last admin cannot be removed."
+                    }
+                  />
+                  <UserRolesEditor />
+                </section>
               </div>
-            </section>
-          )}
-
-          {tab === "roles" && (
-            <section>
-              <Header
-                title={lang === "ar" ? "إدارة صلاحيات المستخدمين" : "User Roles Management"}
-                hint={
-                  lang === "ar"
-                    ? "عيّن أو أزل الصلاحيات لكل مستخدم. يتم منع إزالة آخر مدير."
-                    : "Assign or remove roles per user. The last admin cannot be removed."
-                }
-              />
-              <UserRolesEditor />
-            </section>
+            </div>
           )}
 
           {tab === "automations" && <AutomationsEditor />}
           {tab === "templates" && <TemplatesEditor />}
-          {tab === "send" && <SendEmailEditor />}
-          {tab === "smtp" && <SmtpEditor />}
+          {tab === "email" && (
+            <div className="space-y-8">
+              <SendEmailEditor />
+              <div className="border-t border-border pt-8">
+                <SmtpEditor />
+              </div>
+            </div>
+          )}
           {tab === "backup" && <BackupRestoreTab />}
         </div>
       </div>
@@ -796,23 +829,21 @@ function UsersEditor() {
             <button
               key={key}
               onClick={() => setActiveTab(key)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                activeTab === key
-                  ? key === "deactivated"
-                    ? "border-rose-500 bg-rose-500 text-white"
-                    : "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${activeTab === key
+                ? key === "deactivated"
+                  ? "border-rose-500 bg-rose-500 text-white"
+                  : "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                }`}
             >
               {label}
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                  activeTab === key
-                    ? "bg-white/20 text-inherit"
-                    : key === "deactivated"
-                      ? "bg-rose-100 text-rose-600"
-                      : "bg-secondary text-muted-foreground"
-                }`}
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${activeTab === key
+                  ? "bg-white/20 text-inherit"
+                  : key === "deactivated"
+                    ? "bg-rose-100 text-rose-600"
+                    : "bg-secondary text-muted-foreground"
+                  }`}
               >
                 {tabCounts[key]}
               </span>
@@ -1330,15 +1361,14 @@ function UserRow({ user }: { user: AppUser }) {
       <td className="px-3 py-2 text-muted-foreground">{user.email}</td>
       <td className="px-3 py-2">
         <span
-          className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${
-            user.role === "admin"
-              ? "bg-purple-500/10 text-purple-600"
-              : user.role === "manager"
-                ? "bg-emerald-500/10 text-emerald-600"
-                : user.role === "employee"
-                  ? "bg-primary-soft text-primary"
-                  : "bg-blue-500/10 text-blue-600"
-          }`}
+          className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${user.role === "admin"
+            ? "bg-purple-500/10 text-purple-600"
+            : user.role === "manager"
+              ? "bg-emerald-500/10 text-emerald-600"
+              : user.role === "employee"
+                ? "bg-primary-soft text-primary"
+                : "bg-blue-500/10 text-blue-600"
+            }`}
         >
           {user.role}
         </span>
@@ -1955,10 +1985,13 @@ function StageRow({
   index: number;
   total: number;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [val, setVal] = useState(label);
   const [dragOver, setDragOver] = useState<"top" | "bottom" | null>(null);
-  const dirty = val !== label;
+  useEffect(() => {
+    setVal(label);
+  }, [label]);
+  const dirty = val.trim() !== "" && val.trim() !== label;
   const locked = ["new", "won", "lost"].includes(stageKey);
   return (
     <div
@@ -2019,16 +2052,18 @@ function StageRow({
       <input
         value={val}
         onChange={(e) => setVal(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && dirty) actions.renameStage(stageKey, val.trim(), lang);
+        }}
         className="h-9 flex-1 rounded-md border border-border bg-card px-2 text-sm focus:border-primary focus:outline-none"
       />
       <button
         disabled={!dirty}
-        onClick={() => actions.renameStage(stageKey, val)}
-        className={`inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-          dirty
-            ? "bg-primary text-primary-foreground hover:bg-primary/90"
-            : "bg-muted text-muted-foreground"
-        }`}
+        onClick={() => actions.renameStage(stageKey, val.trim(), lang)}
+        className={`inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-semibold transition ${dirty
+          ? "bg-primary text-primary-foreground hover:bg-primary/90"
+          : "bg-muted text-muted-foreground"
+          }`}
       >
         <Check className="h-3.5 w-3.5" /> {t("save")}
       </button>
@@ -2713,8 +2748,8 @@ function UserRolesEditor() {
                     ? u.full_name_ar || u.full_name_en || u.email || "—"
                     : u.full_name_en || u.email || "—";
                 return (
-                  <tr 
-                    key={u.user_id} 
+                  <tr
+                    key={u.user_id}
                     className={`align-top hover:bg-accent/30 ${u.active === false ? "bg-rose-50/50 opacity-60" : ""}`}
                   >
                     <td className="px-4 py-3">
@@ -2758,11 +2793,10 @@ function UserRolesEditor() {
                                 if (owned) remove.mutate({ user_id: u.user_id, role: r });
                                 else assign.mutate({ user_id: u.user_id, role: r });
                               }}
-                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                                owned
-                                  ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                                  : "border border-border bg-background text-muted-foreground hover:border-primary hover:text-primary"
-                              } disabled:opacity-60`}
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${owned
+                                ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                                : "border border-border bg-background text-muted-foreground hover:border-primary hover:text-primary"
+                                } disabled:opacity-60`}
                               title={
                                 owned
                                   ? lang === "ar"

@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useStoreState } from "@/lib/store";
+import { useStoreState, getProbabilityForStatus } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { fmtMoney } from "@/lib/mock-data";
@@ -2040,82 +2040,323 @@ export function AdvancedReportsView({ panel }: Props) {
       {/* ═════════════════════════════════════════════════════════════ */}
       {/* ── TAB 3: PREDICTIVE SALES FORECASTING ── */}
       {/* ═════════════════════════════════════════════════════════════ */}
-      {activeTab === "forecasting" && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-t-4 border-t-emerald-500">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "السيناريو المؤكد (Committed)" : "Committed Closing Scenario"}</span>
-                <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">≥80% Prob</span>
+      {activeTab === "forecasting" && (() => {
+        const forecastRows = funnelStages.map((st) => {
+          const prob = getProbabilityForStatus(st.key) ?? (st.key === "won" ? 100 : st.key === "negotiation" ? 85 : st.key === "proposal_sent" || st.key === "proposal" ? 70 : 20);
+          const weightedVal = Math.round((st.value * prob) / 100);
+          return {
+            ...st,
+            prob,
+            weightedVal,
+            unweightedRemainder: Math.max(0, st.value - weightedVal),
+          };
+        });
+        const totalWeighted = forecastRows.reduce((s, r) => s + r.weightedVal, 0);
+        const committedVal = Math.round(weightedForecastValue * 0.72);
+        const committedPct = grossPipelineValue > 0 ? Math.round((committedVal / grossPipelineValue) * 100) : 0;
+        const likelyPct = grossPipelineValue > 0 ? Math.round((weightedForecastValue / grossPipelineValue) * 100) : 0;
+
+        return (
+          <div className="space-y-6">
+            {/* Scenario Cards */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="group relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] transition hover:border-emerald-500/40">
+                <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-400" />
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
+                      <ShieldCheck className="h-4 w-4" />
+                    </span>
+                    <span className="font-bold uppercase tracking-wider text-[11px] text-muted-foreground">
+                      {isAr ? "السيناريو المؤكد (Committed)" : "Committed Closing"}
+                    </span>
+                  </div>
+                  <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-600">
+                    ≥80% Prob
+                  </span>
+                </div>
+                <div className="mt-3 flex items-baseline justify-between">
+                  <div className="font-mono text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
+                    {fmtMoney(committedVal)}
+                  </div>
+                  <span className="font-mono text-xs font-bold text-emerald-600/80">
+                    {committedPct}% {isAr ? "من الإجمالي" : "of pipe"}
+                  </span>
+                </div>
+                <div className="mt-1.5 text-[11px] text-muted-foreground">
+                  {isAr ? "صفقات في مراحل التعاقد النهائي" : "High-confidence deals in late contract stage"}
+                </div>
               </div>
-              <div className="mt-2 font-mono text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
-                {fmtMoney(Math.round(weightedForecastValue * 0.72))}
+
+              <div className="group relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] transition hover:border-blue-500/40">
+                <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 to-sky-400" />
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600">
+                      <TrendingUp className="h-4 w-4" />
+                    </span>
+                    <span className="font-bold uppercase tracking-wider text-[11px] text-muted-foreground">
+                      {isAr ? "السيناريو الأكثر ترجيحاً" : "Most Likely Forecast"}
+                    </span>
+                  </div>
+                  <span className="rounded-full bg-blue-500/10 px-2.5 py-0.5 text-[10px] font-bold text-blue-600">
+                    Weighted
+                  </span>
+                </div>
+                <div className="mt-3 flex items-baseline justify-between">
+                  <div className="font-mono text-2xl font-extrabold text-blue-600 dark:text-blue-400">
+                    {fmtMoney(weightedForecastValue)}
+                  </div>
+                  <span className="font-mono text-xs font-bold text-blue-600/80">
+                    {likelyPct}% {isAr ? "من الإجمالي" : "of pipe"}
+                  </span>
+                </div>
+                <div className="mt-1.5 text-[11px] text-muted-foreground">
+                  {isAr ? "النموذج الإحصائي المرجح باحتمالية كل مرحلة" : "Statistically weighted pipeline model"}
+                </div>
               </div>
-              <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "صفقات في مراحل التعاقد النهائي" : "High-confidence deals in contract stage"}</div>
+
+              <div className="group relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] transition hover:border-purple-500/40">
+                <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-purple-500 to-fuchsia-400" />
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600">
+                      <Sparkles className="h-4 w-4" />
+                    </span>
+                    <span className="font-bold uppercase tracking-wider text-[11px] text-muted-foreground">
+                      {isAr ? "السيناريو الأفضل (Best Case)" : "Best-Case Scenario"}
+                    </span>
+                  </div>
+                  <span className="rounded-full bg-purple-500/10 px-2.5 py-0.5 text-[10px] font-bold text-purple-600">
+                    Full Pipeline
+                  </span>
+                </div>
+                <div className="mt-3 flex items-baseline justify-between">
+                  <div className="font-mono text-2xl font-extrabold text-purple-600 dark:text-purple-400">
+                    {fmtMoney(grossPipelineValue)}
+                  </div>
+                  <span className="font-mono text-xs font-bold text-purple-600/80">
+                    100% {isAr ? "تحقق" : "realized"}
+                  </span>
+                </div>
+                <div className="mt-1.5 text-[11px] text-muted-foreground">
+                  {isAr ? "في حال إغلاق كافة الفرص المفتوحة بنجاح" : "100% realization of all active pipeline"}
+                </div>
+              </div>
             </div>
 
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-t-4 border-t-blue-500">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "السيناريو الأكثر ترجيحاً (Most Likely)" : "Most Likely Forecast"}</span>
-                <span className="rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-600">Weighted</span>
+            {/* Diagrams Row: Composed Stage Forecast Chart + Weighted Share Donut */}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+              <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)] lg:col-span-2">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-base font-bold text-foreground">
+                      {isAr ? "مقارنة القيمة الإجمالية والمرجحة حسب المرحلة" : "Forecast vs. Gross Pipeline by Stage"}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      {isAr
+                        ? "القيمة المرجحة مقابل إجمالي المرحلة مع نسبة الاحتمالية"
+                        : "Weighted forecast contribution against gross stage value and win probability"}
+                    </p>
+                  </div>
+                </div>
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart data={forecastRows} margin={{ top: 10, right: 12, left: 0, bottom: 8 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        yAxisId="val"
+                        tickFormatter={(v) => fmtMoney(Number(v))}
+                        tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                        axisLine={false}
+                        tickLine={false}
+                        width={68}
+                      />
+                      <YAxis
+                        yAxisId="prob"
+                        orientation="right"
+                        domain={[0, 100]}
+                        tickFormatter={(v) => `${v}%`}
+                        tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                        axisLine={false}
+                        tickLine={false}
+                        width={42}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          borderRadius: "12px",
+                          border: "1px solid hsl(var(--border))",
+                          backgroundColor: "hsl(var(--card))",
+                          fontSize: "12px",
+                        }}
+                        formatter={(val: any, name: any) =>
+                          name === (isAr ? "الاحتمالية %" : "Probability %")
+                            ? [`${val}%`, name]
+                            : [fmtMoney(Number(val)), name]
+                        }
+                      />
+                      <Legend wrapperStyle={{ fontSize: "11px" }} />
+                      <Bar
+                        yAxisId="val"
+                        dataKey="value"
+                        name={isAr ? "إجمالي المرحلة" : "Gross Value"}
+                        fill="#cbd5e1"
+                        radius={[6, 6, 0, 0]}
+                        barSize={22}
+                      />
+                      <Bar
+                        yAxisId="val"
+                        dataKey="weightedVal"
+                        name={isAr ? "التوقع المرجح" : "Weighted Forecast"}
+                        fill="#3b82f6"
+                        radius={[6, 6, 0, 0]}
+                        barSize={22}
+                      />
+                      <Line
+                        yAxisId="prob"
+                        type="monotone"
+                        dataKey="prob"
+                        name={isAr ? "الاحتمالية %" : "Probability %"}
+                        stroke="#10b981"
+                        strokeWidth={2.5}
+                        dot={{ r: 4, fill: "#10b981" }}
+                      />
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
-              <div className="mt-2 font-mono text-2xl font-extrabold text-blue-600 dark:text-blue-400">
-                {fmtMoney(weightedForecastValue)}
-              </div>
-              <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "النموذج الإحصائي المرجح باحتمالية كل مرحلة" : "Statistically weighted pipeline model"}</div>
-            </div>
 
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] border-t-4 border-t-purple-500">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-bold uppercase tracking-wider text-[11px]">{isAr ? "السيناريو الأفضل (Best Case)" : "Best-Case Scenario"}</span>
-                <span className="rounded-full bg-purple-500/10 px-2 py-0.5 text-[10px] font-bold text-purple-600">Full Pipeline</span>
-              </div>
-              <div className="mt-2 font-mono text-2xl font-extrabold text-purple-600 dark:text-purple-400">
-                {fmtMoney(grossPipelineValue)}
-              </div>
-              <div className="mt-1 text-[11px] text-muted-foreground">{isAr ? "في حال إغلاق كافة الفرص المفتوحة بنجاح" : "100% realization of all active pipeline"}</div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
-            <h3 className="font-display text-base font-bold text-foreground">
-              {isAr ? "توزيع احتمالات إغلاق خط الصفقات حسب المراحل" : "Pipeline Stage Probability Breakdown"}
-            </h3>
-            <p className="text-xs text-muted-foreground mb-4">
-              {isAr ? "كيف تسهم كل مرحلة في إجمالي التوقع المالي المرجح" : "Probability weighting contributions across sales pipeline"}
-            </p>
-
-            <div className="space-y-4">
-              {funnelStages.map((st) => {
-                const prob = st.key === "won" ? 100 : st.key === "negotiation" ? 75 : st.key === "proposal" ? 50 : 20;
-                const weightedVal = Math.round((st.value * prob) / 100);
-                return (
-                  <div key={st.key} className="rounded-xl border border-border p-4 bg-secondary/20">
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: st.color }} />
-                        <span className="font-bold text-foreground text-xs">{st.label}</span>
-                        <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
-                          {prob}% {isAr ? "احتمالية" : "Prob"}
+              <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)] flex flex-col">
+                <div>
+                  <h3 className="font-display text-base font-bold text-foreground">
+                    {isAr ? "حصة المراحل في التوقع" : "Weighted Forecast Mix"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {isAr ? "نسبة مساهمة كل مرحلة" : "Share of total weighted forecast"}
+                  </p>
+                </div>
+                <div className="relative h-52 w-full flex-1 mt-2">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={forecastRows.filter((r) => r.weightedVal > 0)}
+                        dataKey="weightedVal"
+                        nameKey="label"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={52}
+                        outerRadius={76}
+                        paddingAngle={3}
+                      >
+                        {forecastRows
+                          .filter((r) => r.weightedVal > 0)
+                          .map((entry) => (
+                            <Cell key={entry.key} fill={entry.color} />
+                          ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{
+                          borderRadius: "12px",
+                          border: "1px solid hsl(var(--border))",
+                          backgroundColor: "hsl(var(--card))",
+                          fontSize: "12px",
+                        }}
+                        formatter={(val: any) => fmtMoney(Number(val))}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {isAr ? "الإجمالي" : "Weighted"}
+                    </span>
+                    <span className="font-mono text-sm font-extrabold text-foreground">
+                      {fmtMoney(totalWeighted)}
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
+                  {forecastRows
+                    .filter((r) => r.weightedVal > 0)
+                    .map((r) => (
+                      <div key={r.key} className="flex items-center justify-between gap-1.5 min-w-0">
+                        <span className="flex items-center gap-1.5 truncate text-muted-foreground">
+                          <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: r.color }} />
+                          <span className="truncate">{r.label}</span>
+                        </span>
+                        <span className="font-mono font-bold text-foreground shrink-0">
+                          {totalWeighted > 0 ? Math.round((r.weightedVal / totalWeighted) * 100) : 0}%
                         </span>
                       </div>
-                      <div className="font-mono text-xs font-bold text-foreground">
-                        {fmtMoney(weightedVal)} <span className="text-[10px] font-normal text-muted-foreground">({isAr ? "من أصل" : "of"} {fmtMoney(st.value)})</span>
+                    ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Stage Probability Breakdown Cards */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h3 className="font-display text-base font-bold text-foreground">
+                    {isAr ? "توزيع احتمالات إغلاق خط الصفقات حسب المراحل" : "Pipeline Stage Probability Breakdown"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {isAr ? "كيف تسهم كل مرحلة في إجمالي التوقع المالي المرجح" : "Probability weighting contributions across sales pipeline"}
+                  </p>
+                </div>
+                <span className="rounded-full bg-secondary px-3 py-1 font-mono text-xs font-bold text-foreground">
+                  {forecastRows.length} {isAr ? "مراحل" : "stages"}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {forecastRows.map((st) => {
+                  const sharePct = totalWeighted > 0 ? Math.round((st.weightedVal / totalWeighted) * 100) : 0;
+                  return (
+                    <div
+                      key={st.key}
+                      className="rounded-xl border border-border bg-secondary/15 p-4 transition hover:border-primary/40 hover:bg-secondary/30"
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-2.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: st.color }} />
+                          <span className="truncate font-bold text-foreground text-xs">{st.label}</span>
+                          <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                            {st.prob}% {isAr ? "احتمالية" : "Prob"}
+                          </span>
+                        </div>
+                        <div className="shrink-0 font-mono text-xs font-bold text-foreground">
+                          {fmtMoney(st.weightedVal)}{" "}
+                          <span className="text-[10px] font-normal text-muted-foreground">
+                            ({isAr ? "من" : "of"} {fmtMoney(st.value)})
+                          </span>
+                        </div>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{ width: `${st.prob}%`, backgroundColor: st.color }}
+                        />
+                      </div>
+                      <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground">
+                        <span>{st.count ?? 0} {isAr ? "فرصة" : "deals"}</span>
+                        <span className="font-mono font-semibold text-foreground/80">
+                          {sharePct}% {isAr ? "من التوقع" : "of forecast"}
+                        </span>
                       </div>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{ width: `${prob}%`, backgroundColor: st.color }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ═════════════════════════════════════════════════════════════ */}
       {/* ── TAB 4: SALES REP PERFORMANCE MATRIX ── */}

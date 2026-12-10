@@ -3,7 +3,8 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { fmtMoney } from "@/lib/mock-data";
 import { getProbabilityForStatus, getLeadProbability, type LeadStatus, useStoreState } from "@/lib/store";
-import { GripVertical, ExternalLink, ChevronLeft, ChevronRight, LayoutGrid, Table as TableIcon } from "lucide-react";
+import { useApprovedDates } from "@/lib/useApprovedDates";
+import { GripVertical, ExternalLink, ChevronLeft, ChevronRight, LayoutGrid, Table as TableIcon, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MultiSelect } from "@/components/pipeline/PipelineFilters";
 import { formatDate } from "@/lib/utils";
@@ -19,9 +20,11 @@ export function PipelineBoard({
   leads: any[];
   role: "admin" | "employee" | "manager";
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const isAr = lang === "ar";
   const navigate = useNavigate();
   const { settings } = useStoreState();
+  const approvedDateByLeadId = useApprovedDates(leads);
 
   const [view, setView] = useState<"board" | "table">("board");
   const [dragId, setDragId] = useState<string | null>(null);
@@ -343,22 +346,34 @@ export function PipelineBoard({
                     </div>
                     {(() => {
                       const prob = getLeadProbability(l);
+                      const approvedTs = l.status === "won" ? approvedDateByLeadId.get(l.id) : undefined;
                       return (
-                        <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-[10px] text-muted-foreground">
-                          <span className="inline-flex items-center gap-1 font-semibold">
-                            <div
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                prob >= 70
-                                  ? "bg-emerald-500"
-                                  : prob >= 40
-                                    ? "bg-amber-500"
-                                    : "bg-rose-500"
-                              }`}
-                            />
-                            {prob}% {t("probability")}
-                          </span>
-                          {l.expectedCloseDate && (
-                            <span className="font-mono">{formatDate(l.expectedCloseDate)}</span>
+                        <div className="mt-2 space-y-1.5 border-t border-border pt-2 text-[10px] text-muted-foreground">
+                          <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1 font-semibold">
+                              <div
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  prob >= 70
+                                    ? "bg-emerald-500"
+                                    : prob >= 40
+                                      ? "bg-amber-500"
+                                      : "bg-rose-500"
+                                }`}
+                              />
+                              {prob}% {t("probability")}
+                            </span>
+                            {l.expectedCloseDate && (
+                              <span className="font-mono">{formatDate(l.expectedCloseDate)}</span>
+                            )}
+                          </div>
+                          {approvedTs && (
+                            <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400">
+                              <span className="inline-flex items-center gap-1 font-semibold">
+                                <CheckCircle2 className="h-3 w-3" />
+                                {isAr ? "تاريخ الاعتماد" : "Approved"}
+                              </span>
+                              <span className="font-mono font-semibold">{formatDate(approvedTs)}</span>
+                            </div>
                           )}
                         </div>
                       );

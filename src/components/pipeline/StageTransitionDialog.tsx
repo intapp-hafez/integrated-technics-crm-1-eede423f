@@ -18,8 +18,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { actions, type LeadStatus, useStoreState } from "@/lib/store";
+import { actions, canUserApproveLeads, type LeadStatus, useStoreState } from "@/lib/store";
 import type { Lead } from "@/lib/mock-data";
+import { useAuth } from "@/lib/auth";
 import { useRole } from "@/lib/role";
 import { sbValidateLeadWon } from "@/lib/supabaseWrites";
 import { toast } from "sonner";
@@ -165,7 +166,14 @@ function fieldsFor(stage: string): FieldDef[] {
 
 export function StageTransitionDialog({ open, payload, onClose }: Props) {
   const { isAdmin } = useRole();
-  const { leadCatalogItems } = useStoreState();
+  const { user: authUser, profile } = useAuth();
+  const { leadCatalogItems, settings } = useStoreState();
+  const canApproveLeads = canUserApproveLeads(
+    isAdmin,
+    authUser?.id,
+    profile?.id,
+    settings?.leadApprovalConfig?.authorizedAdminIds,
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fields = useMemo(() => (payload ? fieldsFor(payload.toStage) : []), [payload]);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -263,7 +271,7 @@ export function StageTransitionDialog({ open, payload, onClose }: Props) {
         return;
       }
 
-      if (!isAdmin) {
+      if (!canApproveLeads) {
         actions.requestWonApproval(lead.id, payload.actor);
         toast.success("Lead submitted for Admin approval");
         setIsSubmitting(false);

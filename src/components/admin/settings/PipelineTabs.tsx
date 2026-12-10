@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStoreState, actions } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import { Plus, X, GripVertical, Check, Trash2 } from "lucide-react";
@@ -19,12 +19,12 @@ export function StatusesTab() {
 
 function StatusesEditor() {
   const { settings } = useStoreState();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [val, setVal] = useState("");
   const PROTECTED = new Set(["new", "won", "lost"]);
   const add = () => {
     if (!val.trim()) return;
-    actions.addStatus(val.trim());
+    actions.addStatus(val.trim(), lang);
     setVal("");
   };
   return (
@@ -128,10 +128,13 @@ function StageRow({
   index: number;
   total: number;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [val, setVal] = useState(label);
   const [dragOver, setDragOver] = useState<"top" | "bottom" | null>(null);
-  const dirty = val !== label;
+  useEffect(() => {
+    setVal(label);
+  }, [label]);
+  const dirty = val.trim() !== "" && val.trim() !== label;
   const locked = ["new", "won", "lost"].includes(stageKey);
   return (
     <div
@@ -189,11 +192,14 @@ function StageRow({
       <input
         value={val}
         onChange={(e) => setVal(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && dirty) actions.renameStage(stageKey, val.trim(), lang);
+        }}
         className="h-9 flex-1 rounded-md border border-border bg-card px-2 text-sm focus:border-primary focus:outline-none"
       />
       <button
         disabled={!dirty}
-        onClick={() => actions.renameStage(stageKey, val)}
+        onClick={() => actions.renameStage(stageKey, val.trim(), lang)}
         className={`inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-semibold transition ${dirty ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-muted text-muted-foreground"}`}
       >
         <Check className="h-3.5 w-3.5" /> {t("save")}

@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useStoreState, actions, type Lead } from "@/lib/store";
+import { useStoreState, actions, canUserApproveLeads, type Lead, type Activity, type ProjectRequest } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
-import { fmtMoney } from "@/lib/mock-data";
+import { fmtMoney, type Quotation } from "@/lib/mock-data";
 import { CheckCircle2, ChevronRight, X, ExternalLink, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
@@ -16,9 +16,35 @@ export function PendingApprovalFloatingWidget() {
   const navigate = useNavigate();
 
   const storeState = useStoreState();
+  const canApproveLeads = canUserApproveLeads(
+    true,
+    user?.id,
+    profile?.id,
+    storeState?.settings?.leadApprovalConfig?.authorizedAdminIds,
+  );
   const leads: Lead[] = Array.isArray(storeState?.leads) ? storeState.leads : [];
+  const projectRequests: ProjectRequest[] = Array.isArray(storeState?.projectRequests)
+    ? storeState.projectRequests
+    : [];
+  const activities: Activity[] = Array.isArray(storeState?.activities) ? storeState.activities : [];
+  const quotations: Quotation[] = Array.isArray(storeState?.quotations) ? storeState.quotations : [];
+  const users = Array.isArray(storeState?.users) ? storeState.users : [];
+
   const pendingLeads: Lead[] = leads.filter((l: Lead) => Boolean(l?.pendingWonApproval));
-  const count = pendingLeads.length;
+  const pendingProjectRequests: ProjectRequest[] = projectRequests.filter(
+    (r: ProjectRequest) => r?.status === "pending",
+  );
+  const pendingActivities: Activity[] = activities.filter(
+    (a: Activity) => a?.approvalStatus === "pending",
+  );
+  const pendingQuotations: Quotation[] = quotations.filter(
+    (q: Quotation) => q?.status === "pending_approval",
+  );
+  const count =
+    pendingLeads.length +
+    pendingProjectRequests.length +
+    pendingActivities.length +
+    pendingQuotations.length;
 
   // Floating coordinates state
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
@@ -113,23 +139,15 @@ export function PendingApprovalFloatingWidget() {
 
   const handleClick = () => {
     if (count === 0) {
-      toast.info(isAr ? "لا توجد فرص بانتظار موافقة الإدارة حالياً" : "No leads waiting for admin approval right now");
-      return;
-    }
-
-    if (count === 1) {
-      // Exactly 1 lead waiting: direct redirect to its details page
-      const lead = pendingLeads[0];
-      navigate({ to: "/admin/leads/$leadId", params: { leadId: lead.id } });
       toast.info(
         isAr
-          ? `جاري فتح الفرصة: ${lead.company || lead.code}`
-          : `Opening lead: ${lead.company || lead.code}`,
+          ? "لا توجد طلبات بانتظار موافقة الإدارة حالياً"
+          : "No requests waiting for admin approval right now",
       );
       return;
     }
 
-    // Multiple leads: open flyout list
+    // Open flyout list so all pending requests are visible
     setIsFlyoutOpen((prev) => !prev);
   };
 
@@ -164,7 +182,19 @@ export function PendingApprovalFloatingWidget() {
         ? `تم اعتماد فوز الفرصة: ${lead.company || lead.code}`
         : `Approved as Won: ${lead.company || lead.code}`,
     );
-    if (pendingLeads.length <= 1) {
+    if (count <= 1) {
+      setIsFlyoutOpen(false);
+    }
+  };
+
+  const handleApproveActivityDirectly = (e: React.MouseEvent, act: Activity) => {
+    e.stopPropagation();
+    const actor = profile?.full_name_en || user?.email || "Admin";
+    actions.approveActivity(act.id, actor);
+    toast.success(
+      isAr ? `تمت الموافقة على النشاط: ${act.title}` : `Approved activity: ${act.title}`,
+    );
+    if (count <= 1) {
       setIsFlyoutOpen(false);
     }
   };
@@ -172,6 +202,12 @@ export function PendingApprovalFloatingWidget() {
   const handleOpenLead = (leadId: string) => {
     setIsFlyoutOpen(false);
     navigate({ to: "/admin/leads/$leadId", params: { leadId } });
+  };
+
+  const requesterName = (profileId?: string) => {
+    if (!profileId) return "—";
+    const found = users.find((u) => u.profileId === profileId || u.id === profileId);
+    return found?.name || "—";
   };
 
   if (!position) return null;
@@ -202,8 +238,8 @@ export function PendingApprovalFloatingWidget() {
         title={
           count > 0
             ? isAr
-              ? `${count} فرصة بانتظار الموافقة كفائزة - اسحب للتحريك أو انقر للفتح`
-              : `${count} lead(s) waiting for Won approval - Drag to move or click to view`
+              ? `${count} طلب بانتظار الموافقة - اسحب للتحريك أو انقر للعرض`
+              : `${count} request(s) waiting for approval - Drag to move or click to view`
             : isAr
               ? "موافقات الإدارة - لا توجد طلبات معلقة (اسحب للتحريك)"
               : "Admin Approvals - No pending requests (Drag to move)"
@@ -254,10 +290,10 @@ export function PendingApprovalFloatingWidget() {
               </div>
               <div>
                 <h4 className="text-xs font-bold text-foreground">
-                  {isAr ? "طلبات اعتماد الفوز المعلقة" : "Pending Won Approvals"}
+                  {isAr ? "طلبات الموافقة المعلقة" : "Pending Approvals"}
                 </h4>
                 <p className="text-[10px] text-muted-foreground">
-                  {isAr ? `${count} فرصة تنتظر موافقتك` : `${count} lead(s) awaiting your approval`}
+                  {isAr ? `${count} طلب ينتظر موافقتك` : `${count} request(s) awaiting your approval`}
                 </p>
               </div>
             </div>
@@ -270,19 +306,24 @@ export function PendingApprovalFloatingWidget() {
             </button>
           </div>
 
-          {/* Pending Leads List */}
-          <div className="max-h-64 space-y-2 overflow-y-auto pe-1">
+          {/* Pending Requests List */}
+          <div className="max-h-72 space-y-2 overflow-y-auto pe-1">
             {pendingLeads.map((lead: Lead) => (
               <div
-                key={lead.id}
+                key={`lead-${lead.id}`}
                 onClick={() => handleOpenLead(lead.id)}
                 className="group flex flex-col gap-1.5 rounded-xl border border-border/70 bg-background/50 p-2.5 transition-all hover:border-[#F58220]/50 hover:bg-[#F58220]/5 cursor-pointer"
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-xs text-foreground group-hover:text-[#F58220] transition-colors line-clamp-1">
-                    {lead.company || lead.code || "Lead"}
-                  </span>
-                  <span className="font-mono text-xs font-bold text-[#F58220]">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="shrink-0 rounded bg-[#F58220]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#F58220]">
+                      {isAr ? "فوز فرصة" : "Won Lead"}
+                    </span>
+                    <span className="font-semibold text-xs text-foreground group-hover:text-[#F58220] transition-colors line-clamp-1">
+                      {lead.company || lead.code || "Lead"}
+                    </span>
+                  </div>
+                  <span className="shrink-0 font-mono text-xs font-bold text-[#F58220]">
                     {fmtMoney(lead.value)}
                   </span>
                 </div>
@@ -290,11 +331,81 @@ export function PendingApprovalFloatingWidget() {
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                   <span>{lead.owner ? `👤 ${lead.owner}` : "—"}</span>
                   <div className="flex items-center gap-1">
+                    {canApproveLeads && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleApproveDirectly(e, lead)}
+                        className="inline-flex items-center gap-1 rounded-md bg-[#F58220] px-2 py-0.5 text-[10px] font-bold text-white shadow-xs hover:bg-[#d96e14] active:scale-95 transition-all"
+                        title={isAr ? "موافقة فورية كفائزة" : "Approve as Won directly"}
+                      >
+                        <CheckCircle2 className="h-3 w-3" />
+                        {isAr ? "اعتماد" : "Approve"}
+                      </button>
+                    )}
+                    <span className="text-muted-foreground/60 hover:text-foreground p-0.5">
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {pendingProjectRequests.map((req: ProjectRequest) => (
+              <div
+                key={`proj-req-${req.id}`}
+                onClick={() => {
+                  setIsFlyoutOpen(false);
+                  navigate({ to: "/admin/projects" });
+                }}
+                className="group flex flex-col gap-1.5 rounded-xl border border-border/70 bg-background/50 p-2.5 transition-all hover:border-blue-500/50 hover:bg-blue-500/5 cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="shrink-0 rounded bg-blue-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-blue-600">
+                      {isAr ? "طلب مشروع" : "Project Req"}
+                    </span>
+                    <span className="font-semibold text-xs text-foreground group-hover:text-blue-600 transition-colors line-clamp-1">
+                      {req.name_en || req.client_name_en || "Project Request"}
+                    </span>
+                  </div>
+                  <span className="text-muted-foreground/60 hover:text-foreground p-0.5">
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>👤 {requesterName(req.requested_by)}</span>
+                  <span className="truncate max-w-[140px]">{req.client_name_en || ""}</span>
+                </div>
+              </div>
+            ))}
+
+            {pendingActivities.map((act: Activity) => (
+              <div
+                key={`act-${act.id}`}
+                onClick={() => {
+                  setIsFlyoutOpen(false);
+                  navigate({ to: "/admin/activities" });
+                }}
+                className="group flex flex-col gap-1.5 rounded-xl border border-border/70 bg-background/50 p-2.5 transition-all hover:border-emerald-500/50 hover:bg-emerald-500/5 cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-600">
+                      {isAr ? "نشاط" : "Activity"}
+                    </span>
+                    <span className="font-semibold text-xs text-foreground group-hover:text-emerald-600 transition-colors line-clamp-1">
+                      {act.title || act.type}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>{act.owner ? `👤 ${act.owner}` : "—"}</span>
+                  <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={(e) => handleApproveDirectly(e, lead)}
-                      className="inline-flex items-center gap-1 rounded-md bg-[#F58220] px-2 py-0.5 text-[10px] font-bold text-white shadow-xs hover:bg-[#d96e14] active:scale-95 transition-all"
-                      title={isAr ? "موافقة فورية كفائزة" : "Approve as Won directly"}
+                      onClick={(e) => handleApproveActivityDirectly(e, act)}
+                      className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs hover:bg-emerald-700 active:scale-95 transition-all"
+                      title={isAr ? "موافقة على النشاط" : "Approve activity"}
                     >
                       <CheckCircle2 className="h-3 w-3" />
                       {isAr ? "اعتماد" : "Approve"}
@@ -303,6 +414,37 @@ export function PendingApprovalFloatingWidget() {
                       <ExternalLink className="h-3.5 w-3.5" />
                     </span>
                   </div>
+                </div>
+              </div>
+            ))}
+
+            {pendingQuotations.map((q: Quotation) => (
+              <div
+                key={`quot-${q.id}`}
+                onClick={() => {
+                  setIsFlyoutOpen(false);
+                  navigate({ to: "/admin/offers/$quotationId", params: { quotationId: q.id } });
+                }}
+                className="group flex flex-col gap-1.5 rounded-xl border border-border/70 bg-background/50 p-2.5 transition-all hover:border-amber-500/50 hover:bg-amber-500/5 cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-600">
+                      {isAr ? "عرض سعر" : "Quotation"}
+                    </span>
+                    <span className="font-semibold text-xs text-foreground group-hover:text-amber-600 transition-colors line-clamp-1">
+                      {q.client || q.code}
+                    </span>
+                  </div>
+                  <span className="shrink-0 font-mono text-xs font-bold text-amber-600">
+                    {fmtMoney(q.value)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>{q.owner ? `👤 ${q.owner}` : q.code}</span>
+                  <span className="text-muted-foreground/60 hover:text-foreground p-0.5">
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </span>
                 </div>
               </div>
             ))}
