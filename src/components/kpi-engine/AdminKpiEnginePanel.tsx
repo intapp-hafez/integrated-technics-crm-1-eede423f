@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -37,6 +37,15 @@ import {
   Settings,
 } from "lucide-react";
 
+const DEFAULT_KPI_CATEGORIES = [
+  "Sales",
+  "CRM Activity",
+  "Customer Service",
+  "Quality",
+  "Productivity",
+];
+const CUSTOM_CATEGORIES_KEY = "int-crm:kpi_categories";
+
 type EngineSubTab = "metrics" | "periods" | "approvals" | "setup";
 
 export function AdminKpiEnginePanel({
@@ -57,6 +66,102 @@ export function AdminKpiEnginePanel({
   const [name, setName] = useState("");
   const [shortBio, setShortBio] = useState("");
   const [category, setCategory] = useState("Sales");
+  const [customCategories, setCustomCategories] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(CUSTOM_CATEGORIES_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  });
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    (supabase as any)
+      .from("system_settings")
+      .select("value")
+      .eq("key", "crm_kpi_categories")
+      .maybeSingle()
+      .then(({ data }: any) => {
+        if (!active) return;
+        const list = Array.isArray(data?.value)
+          ? data.value.filter((x: any) => typeof x === "string")
+          : [];
+        if (list.length > 0) {
+          setCustomCategories((prev) => {
+            const merged = Array.from(new Set([...prev, ...list]));
+            try {
+              localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(merged));
+            } catch {}
+            return merged;
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const allCategories = useMemo(() => {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const c of [
+      ...DEFAULT_KPI_CATEGORIES,
+      ...customCategories,
+      ...state.metrics.map((m) => m.category),
+    ]) {
+      const trimmed = (c || "").trim();
+      if (!trimmed) continue;
+      const key = trimmed.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(trimmed);
+    }
+    return result;
+  }, [customCategories, state.metrics]);
+
+  const handleAddCategory = async () => {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) return;
+    const existing = allCategories.find((c) => c.toLowerCase() === trimmed.toLowerCase());
+    if (existing) {
+      setCategory(existing);
+      setNewCategoryName("");
+      setAddingCategory(false);
+      return;
+    }
+    const next = Array.from(new Set([...customCategories, trimmed]));
+    setCustomCategories(next);
+    setCategory(trimmed);
+    setNewCategoryName("");
+    setAddingCategory(false);
+    try {
+      localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(next));
+    } catch {}
+    if (usingDb) {
+      const { error } = await (supabase as any).from("system_settings").upsert(
+        {
+          key: "crm_kpi_categories",
+          value: next,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "key" },
+      );
+      if (error) {
+        console.error("[kpi] save custom category failed:", error);
+        toast.error(
+          isAr
+            ? `تمت الإضافة محلياً لكن فشل الحفظ في قاعدة البيانات: ${error.message}`
+            : `Added locally, but failed to save to database: ${error.message}`,
+        );
+        return;
+      }
+    }
+    toast.success(isAr ? `تمت إضافة الفئة: ${trimmed}` : `Category added: ${trimmed}`);
+  };
   const [periodTypes, setPeriodTypes] = useState<string[]>(["Monthly"]);
   const [valueType, setValueType] = useState<KpiValueType>("count");
   const [minVal, setMinVal] = useState("0");
@@ -81,6 +186,7 @@ export function AdminKpiEnginePanel({
   const [pType, setPType] = useState("Monthly");
   const [pStart, setPStart] = useState(new Date().toISOString().slice(0, 10));
   const [pEnd, setPEnd] = useState(new Date().toISOString().slice(0, 10));
+  const [savingPeriod, setSavingPeriod] = useState(false);
 
   // Assignment form
   const [assignPeriodId, setAssignPeriodId] = useState("");
@@ -314,23 +420,50 @@ export function AdminKpiEnginePanel({
       toast.error(isAr ? "تحقق من اسم الفترة والتواريخ" : "Provide valid period name and chronological dates");
       return;
     }
+    const baseSlug = (pCode.trim() || pName.trim())
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 18);
+    const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+    const candidate = baseSlug || `PER-${pStart.replace(/-/g, "")}`;
+    const codeExists = state.periods.some((x) => x.code.toUpperCase() === candidate);
+    const finalCode = codeExists ? `${candidate.slice(0, 19)}-${suffix}` : candidate.slice(0, 24);
+
     const newPeriod: KpiPeriodDef = {
       id: crypto.randomUUID(),
-      code: (pCode.trim() || pName.trim().toUpperCase().replace(/\W+/g, "-")).slice(0, 24),
+      code: finalCode,
       name: pName.trim(),
       period_type: pType,
       start_date: pStart,
       end_date: pEnd,
       status: "open",
     };
-    if (usingDb) {
-      await supabase.from("crm_kpi_periods" as any).insert({ ...newPeriod, created_by: currentProfileId || null });
+
+    setSavingPeriod(true);
+    try {
+      if (usingDb) {
+        const { error } = await supabase
+          .from("crm_kpi_periods" as any)
+          .insert({ ...newPeriod, created_by: currentProfileId || null });
+        if (error) {
+          console.error("[kpi] create period failed:", error);
+          toast.error(
+            isAr
+              ? `فشل حفظ الفترة: ${error.message}`
+              : `Failed to save period: ${error.message}`,
+          );
+          return;
+        }
+      }
+      updateState((prev) => ({ ...prev, periods: [newPeriod, ...prev.periods] }));
+      setShowNewPeriod(false);
+      setPCode("");
+      setPName("");
+      toast.success(isAr ? "تمت إضافة فترة التقييم" : "Evaluation period created");
+    } finally {
+      setSavingPeriod(false);
     }
-    updateState((prev) => ({ ...prev, periods: [newPeriod, ...prev.periods] }));
-    setShowNewPeriod(false);
-    setPCode("");
-    setPName("");
-    toast.success(isAr ? "تمت إضافة فترة التقييم" : "Evaluation period created");
   };
 
   const handleAssignMetrics = async () => {
@@ -721,17 +854,75 @@ export function AdminKpiEnginePanel({
                   <label className="text-xs font-bold text-foreground">
                     {isAr ? "الفئة" : "Category"}
                   </label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 text-xs font-medium"
-                  >
-                    <option value="Sales">Sales</option>
-                    <option value="CRM Activity">CRM Activity</option>
-                    <option value="Customer Service">Customer Service</option>
-                    <option value="Quality">Quality</option>
-                    <option value="Productivity">Productivity</option>
-                  </select>
+                  {addingCategory ? (
+                    <div className="mt-1 flex items-center gap-1.5">
+                      <input
+                        autoFocus
+                        value={newCategoryName}
+                        onChange={(e) => setNewCategoryName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void handleAddCategory();
+                          } else if (e.key === "Escape") {
+                            setAddingCategory(false);
+                            setNewCategoryName("");
+                          }
+                        }}
+                        placeholder={isAr ? "اسم الفئة الجديدة..." : "New category name..."}
+                        className="h-9 flex-1 rounded-xl border border-orange-500/50 bg-background px-3 text-xs focus:outline-hidden focus:ring-2 focus:ring-orange-500/30"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleAddCategory()}
+                        disabled={!newCategoryName.trim()}
+                        className="h-9 rounded-xl bg-orange-500 px-3 text-xs font-bold text-white disabled:opacity-50"
+                      >
+                        {isAr ? "إضافة" : "Add"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddingCategory(false);
+                          setNewCategoryName("");
+                        }}
+                        className="h-9 rounded-xl border border-border px-2.5 text-xs font-semibold text-muted-foreground hover:bg-secondary"
+                      >
+                        {isAr ? "إلغاء" : "Cancel"}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-1 flex items-center gap-1.5">
+                      <select
+                        value={category}
+                        onChange={(e) => {
+                          if (e.target.value === "__new__") {
+                            setAddingCategory(true);
+                            return;
+                          }
+                          setCategory(e.target.value);
+                        }}
+                        className="h-9 flex-1 rounded-xl border border-border bg-background px-3 text-xs font-medium"
+                      >
+                        {allCategories.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                        <option value="__new__">
+                          {isAr ? "+ إضافة فئة جديدة..." : "+ Add new category..."}
+                        </option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setAddingCategory(true)}
+                        title={isAr ? "إضافة فئة جديدة" : "Add new category"}
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-muted-foreground hover:border-orange-500/50 hover:text-orange-600 transition"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -755,12 +946,14 @@ export function AdminKpiEnginePanel({
                 <label className="text-xs font-bold text-foreground">
                   {isAr ? "فترة التقييم *" : "Evaluation Period *"}
                 </label>
-                <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9">
                   {[
                     { key: "Q1", sub: "Jan – Mar" },
                     { key: "Q2", sub: "Apr – Jun" },
                     { key: "Q3", sub: "Jul – Sep" },
                     { key: "Q4", sub: "Oct – Dec" },
+                    { key: "H1", sub: "Jan – Jun" },
+                    { key: "H2", sub: "Jul – Dec" },
                     { key: "Monthly", sub: "Every month" },
                     { key: "Weekly", sub: "Every week" },
                   ].map((p) => {
@@ -975,7 +1168,7 @@ export function AdminKpiEnginePanel({
                   className="h-8 rounded-xl border border-border bg-background px-2.5 text-xs font-semibold"
                 >
                   <option value="all">{isAr ? "كل الفترات" : "All Periods"}</option>
-                  {["Q1", "Q2", "Q3", "Q4", "Monthly", "Weekly"].map((p) => (
+                  {["Q1", "Q2", "Q3", "Q4", "H1", "H2", "Monthly", "Weekly"].map((p) => (
                     <option key={p} value={p}>{p}</option>
                   ))}
                 </select>
@@ -1110,7 +1303,7 @@ export function AdminKpiEnginePanel({
                 className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-3 py-1.5 text-xs font-bold text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
-                + Add New Period
+                {isAr ? "إضافة فترة جديدة" : "Add New Period"}
               </button>
             </div>
 
@@ -1128,7 +1321,7 @@ export function AdminKpiEnginePanel({
                     onChange={(e) => setPType(e.target.value)}
                     className="h-8 rounded-lg border border-border bg-background px-2 text-xs"
                   >
-                    {["Q1", "Q2", "Q3", "Q4", "Monthly", "Weekly", "Custom"].map((t) => (
+                    {["Q1", "Q2", "Q3", "Q4", "H1", "H2", "Monthly", "Weekly", "Custom"].map((t) => (
                       <option key={t} value={t}>{t}</option>
                     ))}
                   </select>
@@ -1153,10 +1346,18 @@ export function AdminKpiEnginePanel({
                     {isAr ? "إلغاء" : "Cancel"}
                   </button>
                   <button
+                    type="button"
+                    disabled={savingPeriod}
                     onClick={handleCreatePeriod}
-                    className="rounded-lg bg-orange-500 px-3 py-1 text-xs font-bold text-white"
+                    className="rounded-lg bg-orange-500 px-3 py-1 text-xs font-bold text-white disabled:opacity-60"
                   >
-                    {isAr ? "حفظ الفترة" : "Save Period"}
+                    {savingPeriod
+                      ? isAr
+                        ? "جاري الحفظ..."
+                        : "Saving..."
+                      : isAr
+                        ? "حفظ الفترة"
+                        : "Save Period"}
                   </button>
                 </div>
               </div>
@@ -1179,7 +1380,19 @@ export function AdminKpiEnginePanel({
                     onChange={async (e) => {
                       const st = e.target.value as KpiPeriodDef["status"];
                       if (usingDb) {
-                        await supabase.from("crm_kpi_periods" as any).update({ status: st }).eq("id", p.id);
+                        const { error } = await supabase
+                          .from("crm_kpi_periods" as any)
+                          .update({ status: st })
+                          .eq("id", p.id);
+                        if (error) {
+                          console.error("[kpi] update period status failed:", error);
+                          toast.error(
+                            isAr
+                              ? `فشل تحديث حالة الفترة: ${error.message}`
+                              : `Failed to update period status: ${error.message}`,
+                          );
+                          return;
+                        }
                       }
                       updateState((prev) => ({
                         ...prev,

@@ -617,6 +617,41 @@ export function LeadDetailsPage({ leadId }: { leadId: string }) {
                   ? "استوفت هذه الفرصة جميع الشروط، وطلب الموظف تحويلها إلى فائزة. في انتظار موافقة الإدارة."
                   : "This lead has met all requirements, and an employee has requested to mark it as Won. Pending admin approval."}
               </p>
+              {(() => {
+                const linked = leadCatalogItems.filter((lci) => lci.leadId === lead.id);
+                const depts = Array.from(
+                  new Set(
+                    linked
+                      .map((lci) => catalogItems.find((c) => c.id === lci.catalogItemId)?.department)
+                      .filter(Boolean) as string[],
+                  ),
+                ).sort();
+                return (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="font-semibold text-amber-800">
+                      {lang === "ar" ? "الأقسام:" : "Routing Departments:"}
+                    </span>
+                    {depts.length > 0 ? (
+                      depts.map((d) => (
+                        <span
+                          key={d}
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                            d === "AV"
+                              ? "bg-indigo-500/15 text-indigo-700"
+                              : "bg-teal-500/15 text-teal-700"
+                          }`}
+                        >
+                          {d}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-amber-700/80">
+                        {lang === "ar" ? "غير محدد" : "Unassigned (no AV/LC systems linked)"}
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
             {canUserApproveLeads(
               isAdmin,

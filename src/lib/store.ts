@@ -164,6 +164,7 @@ export interface CatalogItem {
   name: string;
   type: "item" | "service";
   category: string;
+  department?: "AV" | "LC" | null;
   description: string;
   costPrice?: number;
   createdAt: string;

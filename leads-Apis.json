@@ -1,0 +1,314 @@
+{
+  "name": "INT-CRM Leads Read-Only Fetching APIs",
+  "version": "1.2.0",
+  "access_mode": "read_only",
+  "allowed_methods": [
+    "GET"
+  ],
+  "description": "Read-only REST API specification for fetching leads, project details, materials, attached files, and timestamps from INT-CRM Supabase. Write operations (POST, PATCH, PUT, DELETE) are intentionally excluded.",
+  "supabase": {
+    "project_id": "wzbeyuohnyxacghxkbea",
+    "url": "https://wzbeyuohnyxacghxkbea.supabase.co",
+    "rest_base_url": "https://wzbeyuohnyxacghxkbea.supabase.co/rest/v1",
+    "storage_public_base_url": "https://wzbeyuohnyxacghxkbea.supabase.co/storage/v1/object/public/lead-attachments",
+    "publishable_anon_key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind6YmV5dW9obnl4YWNnaHhrYmVhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk3NDAzNzEsImV4cCI6MjA5NTMxNjM3MX0.Pgty7B6TPn5rCo4-FF1CkwhsqKdcGBlxzau3GpZImTI"
+  },
+  "headers": {
+    "apikey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind6YmV5dW9obnl4YWNnaHhrYmVhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk3NDAzNzEsImV4cCI6MjA5NTMxNjM3MX0.Pgty7B6TPn5rCo4-FF1CkwhsqKdcGBlxzau3GpZImTI",
+    "Authorization": "Bearer {{USER_JWT_ACCESS_TOKEN}}",
+    "Accept": "application/json"
+  },
+  "sample_payload": {
+    "lead_id": "99C72831...",
+    "project_name": "RFID Project .abbas el akkad street",
+    "client_name": "ahmed hasab",
+    "client_phone": "+201090169411",
+    "status": "Negotiation",
+    "value": 10000,
+    "city": "Sharqia",
+    "deadline_date": "2026-12-30",
+    "materials": "CCTV + Access Control",
+    "departments": [
+      "LC"
+    ],
+    "attached_files": [
+      {
+        "name": "BOQ.pdf",
+        "url": "https://wzbeyuohnyxacghxkbea.supabase.co/storage/v1/object/public/lead-attachments/..."
+      },
+      {
+        "name": "Layouts.dwg",
+        "url": "https://wzbeyuohnyxacghxkbea.supabase.co/storage/v1/object/public/lead-attachments/..."
+      }
+    ],
+    "qualified_at": "2026-12-08T11:48:12Z",
+    "approved_at": "2026-12-08T11:48:12Z"
+  },
+  "crm_field_mapping": {
+    "lead_id": "leads.id (or leads.code)",
+    "project_name": "leads.company_en",
+    "client_name": "leads.contact_name_en",
+    "client_phone": "leads.phone",
+    "status": "leads.status (matches pipeline_stages.key, e.g. new | contacted | qualified | meeting_scheduled | proposal | negotiation | pending_approval | won | lost — always fetch live stages via list-pipeline-stages)",
+    "value": "leads.value",
+    "city": "leads.city_en",
+    "deadline_date": "leads.expected_close_date",
+    "materials": "leads.industry_en (legacy free-text summary only; actual structured Systems are linked via lead_catalog_items -> catalog_items)",
+    "systems": "lead_catalog_items table (columns: id, lead_id, catalog_item_id, quantity, created_at) joined with catalog_items (columns: id, name, type, category, department, description, cost_price, created_at)",
+    "departments": "Computed array of distinct catalog_items.department values ('AV' | 'LC') across a lead's linked systems — exposed directly on the leads_with_departments view",
+    "attached_files": "attachments table (where parent_table='leads' and parent_id=leads.id) -> public URL via storage bucket 'lead-attachments' + storage_path",
+    "qualified_at": "leads.qualified_at (ISO-8601 UTC — stamped once when status transitions to 'qualified'; does not change on unrelated edits)",
+    "approved_at": "leads.updated_at (ISO-8601 UTC — legacy; prefer qualified_at for qualification timestamp)"
+  },
+  "endpoints": [
+    {
+      "id": "list-leads",
+      "name": "List All Leads",
+      "method": "GET",
+      "url": "https://wzbeyuohnyxacghxkbea.supabase.co/rest/v1/leads?select=id,code,company_en,contact_name_en,phone,email,status,value,city_en,district_en,street_en,expected_close_date,industry_en,probability,project_id,client_id,owner_id,qualified_at,created_at,updated_at&order=created_at.desc",
+      "query_params": {
+        "select": "id,code,company_en,contact_name_en,phone,email,status,value,city_en,district_en,street_en,expected_close_date,industry_en,probability,project_id,client_id,owner_id,qualified_at,created_at,updated_at",
+        "order": "created_at.desc",
+        "limit": "50",
+        "offset": "0"
+      },
+      "response_example": [
+        {
+          "id": "99C72831...",
+          "code": "LD-0001",
+          "company_en": "RFID Project .abbas el akkad street",
+          "contact_name_en": "ahmed hasab",
+          "phone": "+201090169411",
+          "status": "negotiation",
+          "value": 10000,
+          "city_en": "Sharqia",
+          "expected_close_date": "2026-12-30",
+          "industry_en": "CCTV + Access Control",
+          "qualified_at": "2026-12-08T11:48:12Z",
+          "updated_at": "2026-12-08T11:48:12Z"
+        }
+      ]
+    },
+    {
+      "id": "get-lead-by-id",
+      "name": "Fetch Single Lead by ID",
+      "method": "GET",
+      "url": "https://wzbeyuohnyxacghxkbea.supabase.co/rest/v1/leads?id=eq.{{lead_id}}&select=*",
+      "query_params": {
+        "id": "eq.{{lead_id}}",
+        "select": "*"
+      },
+      "response_example": [
+        {
+          "id": "99C72831...",
+          "company_en": "RFID Project .abbas el akkad street",
+          "contact_name_en": "ahmed hasab",
+          "phone": "+201090169411",
+          "status": "negotiation",
+          "value": 10000,
+          "city_en": "Sharqia",
+          "expected_close_date": "2026-12-30",
+          "industry_en": "CCTV + Access Control",
+          "qualified_at": "2026-12-08T11:48:12Z",
+          "updated_at": "2026-12-08T11:48:12Z"
+        }
+      ]
+    },
+    {
+      "id": "get-lead-by-code",
+      "name": "Fetch Single Lead by Code",
+      "method": "GET",
+      "url": "https://wzbeyuohnyxacghxkbea.supabase.co/rest/v1/leads?code=eq.{{lead_code}}&select=*",
+      "query_params": {
+        "code": "eq.{{lead_code}}",
+        "select": "*"
+      }
+    },
+    {
+      "id": "filter-leads",
+      "name": "Filter Leads by Status, City, or Updated Timestamp",
+      "method": "GET",
+      "url": "https://wzbeyuohnyxacghxkbea.supabase.co/rest/v1/leads?status=eq.negotiation&city_en=eq.Sharqia&updated_at=gte.2026-12-01T00:00:00Z&select=id,code,company_en,contact_name_en,phone,status,value,city_en,expected_close_date,industry_en,qualified_at,updated_at&order=updated_at.desc",
+      "query_params": {
+        "status": "eq.negotiation",
+        "city_en": "eq.Sharqia",
+        "updated_at": "gte.2026-12-01T00:00:00Z",
+        "select": "id,code,company_en,contact_name_en,phone,status,value,city_en,expected_close_date,industry_en,qualified_at,updated_at",
+        "order": "updated_at.desc"
+      }
+    },
+    {
+      "id": "get-lead-attachments",
+      "name": "Fetch Attached Files Metadata for a Lead",
+      "method": "GET",
+      "url": "https://wzbeyuohnyxacghxkbea.supabase.co/rest/v1/attachments?parent_table=eq.leads&parent_id=eq.{{lead_id}}&select=id,name_en,name_ar,storage_path,mime,size_bytes,created_at&order=created_at.desc",
+      "query_params": {
+        "parent_table": "eq.leads",
+        "parent_id": "eq.{{lead_id}}",
+        "select": "id,name_en,name_ar,storage_path,mime,size_bytes,created_at",
+        "order": "created_at.desc"
+      },
+      "response_example": [
+        {
+          "id": "att-uuid-1",
+          "name_en": "BOQ.pdf",
+          "storage_path": "leads/99C72831/BOQ.pdf",
+          "mime": "application/pdf",
+          "size_bytes": 245760,
+          "created_at": "2026-12-08T11:48:12Z"
+        }
+      ]
+    },
+    {
+      "id": "download-lead-attachment",
+      "name": "Fetch / Download Lead Attachment File (Public Bucket URL)",
+      "method": "GET",
+      "url": "https://wzbeyuohnyxacghxkbea.supabase.co/storage/v1/object/public/lead-attachments/{{storage_path}}",
+      "notes": "Replace {{storage_path}} with the storage_path returned by get-lead-attachments."
+    },
+    {
+      "id": "list-pipeline-stages",
+      "name": "Fetch All Pipeline Stages (Live Keys, Labels, Colors, Progression Order)",
+      "method": "GET",
+      "url": "https://wzbeyuohnyxacghxkbea.supabase.co/rest/v1/pipeline_stages?select=id,key,label_en,label_ar,color,sort_order&order=sort_order.asc",
+      "query_params": {
+        "select": "id,key,label_en,label_ar,color,sort_order",
+        "order": "sort_order.asc"
+      },
+      "response_example": [
+        {
+          "id": "stage-uuid-1",
+          "key": "new",
+          "label_en": "New",
+          "label_ar": "جديد",
+          "color": "#64748b",
+          "sort_order": 1
+        },
+        {
+          "id": "stage-uuid-2",
+          "key": "contacted",
+          "label_en": "Contacted",
+          "label_ar": "تم التواصل",
+          "color": "#3b82f6",
+          "sort_order": 2
+        }
+      ],
+      "notes": "Fetch this endpoint to sync all current pipeline stage keys, renamed labels, colors, and sort_order."
+    },
+    {
+      "id": "get-lead-stage-history",
+      "name": "Fetch Lead Stage Change History",
+      "method": "GET",
+      "url": "https://wzbeyuohnyxacghxkbea.supabase.co/rest/v1/history?module=eq.lead&target_id=eq.{{lead_id}}&select=id,module,action_en,action_ar,target_table,target_id,target_en,details_en,details_ar,actor_id,created_at&order=created_at.desc",
+      "query_params": {
+        "module": "eq.lead",
+        "target_id": "eq.{{lead_id}}",
+        "select": "id,module,action_en,action_ar,target_table,target_id,target_en,details_en,details_ar,actor_id,created_at",
+        "order": "created_at.desc"
+      },
+      "notes": "Returns chronological stage/status change and activity logs stored in history for a specific lead."
+    },
+    {
+      "id": "get-pipeline-stage-config-history",
+      "name": "Fetch Pipeline Stage Configuration Change History",
+      "method": "GET",
+      "url": "https://wzbeyuohnyxacghxkbea.supabase.co/rest/v1/history?module=eq.settings&select=id,module,action_en,action_ar,target_table,target_id,target_en,details_en,details_ar,actor_id,created_at&order=created_at.desc",
+      "query_params": {
+        "module": "eq.settings",
+        "select": "id,module,action_en,action_ar,target_table,target_id,target_en,details_en,details_ar,actor_id,created_at",
+        "order": "created_at.desc"
+      },
+      "notes": "Returns logged history entries whenever pipeline stages are renamed, reordered, added, or removed."
+    },
+    {
+      "id": "list-systems",
+      "name": "List All Systems (with Department AV / LC)",
+      "method": "GET",
+      "url": "https://wzbeyuohnyxacghxkbea.supabase.co/rest/v1/catalog_items?select=id,name,type,category,department,description,cost_price,created_at&order=name.asc",
+      "query_params": {
+        "select": "id,name,type,category,department,description,cost_price,created_at",
+        "order": "name.asc"
+      },
+      "response_example": [
+        {
+          "id": "sys-uuid-1",
+          "name": "CCTV",
+          "type": "item",
+          "category": "Security",
+          "department": "LC",
+          "description": "IP Camera Surveillance System",
+          "cost_price": 0,
+          "created_at": "2026-12-08T11:48:12Z"
+        },
+        {
+          "id": "sys-uuid-2",
+          "name": "Public Address",
+          "type": "item",
+          "category": "Audio",
+          "department": "AV",
+          "description": "PA & Voice Evacuation System",
+          "cost_price": 0,
+          "created_at": "2026-12-08T11:48:12Z"
+        }
+      ],
+      "notes": "department is strictly 'AV', 'LC', or null if not yet assigned."
+    },
+    {
+      "id": "get-lead-systems",
+      "name": "Fetch Systems Linked to a Specific Lead",
+      "method": "GET",
+      "url": "https://wzbeyuohnyxacghxkbea.supabase.co/rest/v1/lead_catalog_items?lead_id=eq.{{lead_id}}&select=id,lead_id,quantity,created_at,catalog_item:catalog_items(id,name,type,category,department)",
+      "query_params": {
+        "lead_id": "eq.{{lead_id}}",
+        "select": "id,lead_id,quantity,created_at,catalog_item:catalog_items(id,name,type,category,department)"
+      },
+      "response_example": [
+        {
+          "id": "link-uuid-1",
+          "lead_id": "99C72831...",
+          "quantity": 1,
+          "created_at": "2026-12-08T11:48:12Z",
+          "catalog_item": {
+            "id": "sys-uuid-1",
+            "name": "CCTV",
+            "type": "item",
+            "category": "Security",
+            "department": "LC"
+          }
+        }
+      ],
+      "notes": "Uses public.lead_catalog_items joined with public.catalog_items."
+    },
+    {
+      "id": "list-leads-with-departments",
+      "name": "List Leads with Precomputed Departments & qualified_at",
+      "method": "GET",
+      "url": "https://wzbeyuohnyxacghxkbea.supabase.co/rest/v1/leads_with_departments?select=id,code,company_en,contact_name_en,phone,status,value,city_en,expected_close_date,industry_en,departments,qualified_at,created_at,updated_at&order=created_at.desc",
+      "query_params": {
+        "select": "id,code,company_en,contact_name_en,phone,status,value,city_en,expected_close_date,industry_en,departments,qualified_at,created_at,updated_at",
+        "order": "created_at.desc"
+      },
+      "response_example": [
+        {
+          "id": "99C72831...",
+          "code": "LD-0001",
+          "company_en": "RFID Project .abbas el akkad street",
+          "contact_name_en": "ahmed hasab",
+          "phone": "+201090169411",
+          "status": "qualified",
+          "value": 10000,
+          "city_en": "Sharqia",
+          "expected_close_date": "2026-12-30",
+          "industry_en": "CCTV + Access Control",
+          "departments": [
+            "LC"
+          ],
+          "qualified_at": "2026-12-08T11:48:12Z",
+          "created_at": "2026-12-08T11:48:12Z",
+          "updated_at": "2026-12-08T11:48:12Z"
+        }
+      ],
+      "notes": "Read-only SQL view aggregating distinct AV/LC departments from lead_catalog_items -> catalog_items per lead."
+    }
+  ]
+}

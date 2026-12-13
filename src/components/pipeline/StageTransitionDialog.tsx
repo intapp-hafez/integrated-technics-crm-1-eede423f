@@ -167,13 +167,32 @@ function fieldsFor(stage: string): FieldDef[] {
 export function StageTransitionDialog({ open, payload, onClose }: Props) {
   const { isAdmin } = useRole();
   const { user: authUser, profile } = useAuth();
-  const { leadCatalogItems, settings } = useStoreState();
+  const { leadCatalogItems, catalogItems, settings } = useStoreState();
   const canApproveLeads = canUserApproveLeads(
     isAdmin,
     authUser?.id,
     profile?.id,
     settings?.leadApprovalConfig?.authorizedAdminIds,
   );
+  const routedDepartments = useMemo(() => {
+    if (!payload) return { depts: [] as string[], hasUnassigned: false, systemCount: 0 };
+    const linked = leadCatalogItems.filter((lci) => lci.leadId === payload.lead.id);
+    const deptSet = new Set<string>();
+    let hasUnassigned = false;
+    for (const lci of linked) {
+      const ci = catalogItems.find((c) => c.id === lci.catalogItemId);
+      if (ci?.department) {
+        deptSet.add(ci.department);
+      } else {
+        hasUnassigned = true;
+      }
+    }
+    return {
+      depts: Array.from(deptSet).sort(),
+      hasUnassigned,
+      systemCount: linked.length,
+    };
+  }, [payload, leadCatalogItems, catalogItems]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fields = useMemo(() => (payload ? fieldsFor(payload.toStage) : []), [payload]);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -295,6 +314,42 @@ export function StageTransitionDialog({ open, payload, onClose }: Props) {
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 py-2">
+          {(payload.toStage === "qualified" || payload.toStage === "won") && (
+            <div className="rounded-lg border border-border bg-secondary/40 p-3 text-xs">
+              <div className="mb-1.5 font-bold uppercase tracking-wider text-[10px] text-muted-foreground">
+                Department Routing (from linked Systems)
+              </div>
+              {routedDepartments.systemCount === 0 ? (
+                <div className="text-amber-700 dark:text-amber-400">
+                  No systems linked to this lead yet.
+                </div>
+              ) : routedDepartments.depts.length === 0 ? (
+                <div className="text-amber-700 dark:text-amber-400">
+                  Linked systems have no department (AV / LC) assigned yet.
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {routedDepartments.depts.map((d) => (
+                    <span
+                      key={d}
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        d === "AV"
+                          ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-400"
+                          : "bg-teal-500/15 text-teal-700 dark:text-teal-400"
+                      }`}
+                    >
+                      {d}
+                    </span>
+                  ))}
+                  {routedDepartments.hasUnassigned && (
+                    <span className="text-[11px] text-amber-700 dark:text-amber-400">
+                      (some systems have no department set)
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           {fields.map((f) => (
             <div key={f.name} className="space-y-1.5">
               <Label htmlFor={f.name}>

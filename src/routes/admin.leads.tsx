@@ -471,30 +471,89 @@ function LeadsPage() {
       </div>
 
       {/* By status breakdown */}
-      <div className="mb-5 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-soft)]">
-        <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-          {t("status")}
-        </div>
-        <div className="flex w-full items-stretch gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {byStatus.map((s) => (
+      <div className="mb-5 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-soft)]">
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            <span>{t("status")}</span>
+            <span className="rounded-full bg-secondary px-2 py-0.5 font-mono text-[10px] font-semibold text-foreground">
+              {filtered.length} {t("leads")}
+            </span>
+          </div>
+          {statusFilter !== "all" && (
             <button
-              key={s.status}
-              onClick={() => setStatusFilter(statusFilter === s.status ? "all" : s.status)}
-              className={`flex-1 min-w-[90px] rounded-lg border p-2.5 text-start transition ${statusFilter === s.status ? "border-primary bg-primary/5" : "border-border hover:bg-accent"}`}
+              type="button"
+              onClick={() => setStatusFilter("all")}
+              className="rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-semibold text-foreground transition hover:bg-primary hover:text-primary-foreground"
             >
-              <div className="flex items-center gap-2">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ background: stageColor(s.status) }}
-                />
-                <span className="text-xs font-semibold text-foreground">
-                  {stageLabel(s.status)}
-                </span>
-              </div>
-              <div className="mt-1 text-lg font-bold text-foreground">{s.count}</div>
-              <div className="text-[11px] font-mono text-muted-foreground">{fmtMoney(s.value)}</div>
+              {isAr ? "عرض الكل" : "Show all"}
             </button>
-          ))}
+          )}
+        </div>
+        <div className="grid w-full grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-9">
+          {byStatus.map((s) => {
+            const color = stageColor(s.status) || "#64748b";
+            const active = statusFilter === s.status;
+            const pct = filtered.length > 0 ? Math.round((s.count / filtered.length) * 100) : 0;
+            return (
+              <button
+                key={s.status}
+                type="button"
+                onClick={() => setStatusFilter(active ? "all" : s.status)}
+                style={{
+                  backgroundColor: active ? `${color}22` : `${color}0f`,
+                  borderColor: active ? color : `${color}38`,
+                  boxShadow: active ? `0 0 0 2px ${color}33` : undefined,
+                }}
+                className="group relative flex flex-col justify-between overflow-hidden rounded-xl border p-3 text-start transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+              >
+                <span
+                  className="absolute inset-x-0 top-0 h-1"
+                  style={{ backgroundColor: color }}
+                />
+                <div className="flex items-start justify-between gap-1 pt-0.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full ring-2"
+                      style={{ backgroundColor: color, boxShadow: `0 0 0 2px ${color}30` }}
+                    />
+                    <span
+                      className="truncate text-[11px] font-bold leading-tight"
+                      style={{ color }}
+                      title={stageLabel(s.status)}
+                    >
+                      {stageLabel(s.status)}
+                    </span>
+                  </div>
+                  <span
+                    className="shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold"
+                    style={{ backgroundColor: `${color}1f`, color }}
+                  >
+                    {pct}%
+                  </span>
+                </div>
+                <div className="mt-2.5 flex items-baseline justify-between gap-1">
+                  <span className="font-display text-2xl font-extrabold leading-none text-foreground">
+                    {s.count}
+                  </span>
+                  <span
+                    className="font-mono text-[10px] font-bold"
+                    style={{ color }}
+                  >
+                    {fmtMoney(s.value)}
+                  </span>
+                </div>
+                <div
+                  className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full"
+                  style={{ backgroundColor: `${color}20` }}
+                >
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{ width: `${Math.max(s.count > 0 ? 6 : 0, pct)}%`, backgroundColor: color }}
+                  />
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 

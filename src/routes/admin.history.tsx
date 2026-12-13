@@ -88,7 +88,7 @@ function HistoryPage() {
   const { t, lang } = useI18n();
   const isAr = lang === "ar";
   const { history, leads, users } = useStoreState();
-  const [mod, setMod] = useState<HistoryModule | "all">("all");
+  const [mod, setMod] = useState<HistoryModule | "all" | "approved_leads">("all");
   const [q, setQ] = useState("");
   const [actor, setActor] = useState("all");
   const [page, setPage] = useState(1);
@@ -259,6 +259,28 @@ function HistoryPage() {
             </button>
           );
         })}
+        <button
+          onClick={() => setMod("approved_leads")}
+          className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+            mod === "approved_leads"
+              ? "bg-emerald-600 text-white shadow-sm"
+              : "bg-card text-foreground ring-1 ring-border hover:bg-accent"
+          }`}
+        >
+          <ShieldCheck
+            className={`h-3.5 w-3.5 ${mod === "approved_leads" ? "" : "text-emerald-600"}`}
+          />
+          {isAr ? "الفرص المعتمدة" : "Approved Leads"}
+          <span
+            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+              mod === "approved_leads"
+                ? "bg-white/20 text-white"
+                : "bg-emerald-500/10 text-emerald-600"
+            }`}
+          >
+            {approvedLeadsRows.length}
+          </span>
+        </button>
         <div className="relative ms-auto">
           <Search
             className="absolute top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -289,6 +311,7 @@ function HistoryPage() {
       </div>
 
       {/* Approved Leads Table */}
+      {mod === "approved_leads" && (
       <div className="mb-6 rounded-xl border border-border bg-card shadow-[var(--shadow-soft)] overflow-hidden">
         <div className="flex items-center justify-between border-b border-border px-5 py-3">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -349,7 +372,9 @@ function HistoryPage() {
           </table>
         </div>
       </div>
+      )}
 
+      {mod !== "approved_leads" && (
       <div className="rounded-xl border border-border bg-card shadow-[var(--shadow-soft)]">
         <div className="border-b border-border px-5 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
           {t("auditLog")} · {filtered.length} entries
@@ -429,6 +454,7 @@ function HistoryPage() {
           </div>
         )}
       </div>
+      )}
     </AppShell>
   );
 }

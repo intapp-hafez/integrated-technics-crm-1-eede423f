@@ -54,6 +54,9 @@ import {
   FileText,
   Filter,
   UserPlus,
+  Pencil,
+  Check,
+  X,
 } from "lucide-react";
 import {
   type PeriodKey,
@@ -175,6 +178,81 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
     },
     staleTime: 60_000,
   });
+
+  // Editable rating scale percentage ranges (persisted in system_settings + localStorage)
+  const [ratingRanges, setRatingRanges] = useState<Record<1 | 2 | 3 | 4 | 5, string>>(() => {
+    const defaults: Record<1 | 2 | 3 | 4 | 5, string> = {
+      1: RATING_META[1].range,
+      2: RATING_META[2].range,
+      3: RATING_META[3].range,
+      4: RATING_META[4].range,
+      5: RATING_META[5].range,
+    };
+    try {
+      const raw = localStorage.getItem("int-crm:rating_ranges");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return { ...defaults, ...parsed };
+      }
+    } catch {}
+    return defaults;
+  });
+  const [editingRangeLevel, setEditingRangeLevel] = useState<1 | 2 | 3 | 4 | 5 | null>(null);
+  const [editingRangeVal, setEditingRangeVal] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    (supabase as any)
+      .from("system_settings")
+      .select("value")
+      .eq("key", "crm_rating_ranges")
+      .maybeSingle()
+      .then(({ data: res }: any) => {
+        if (!active || !res?.value || typeof res.value !== "object") return;
+        setRatingRanges((prev) => {
+          const next = { ...prev, ...res.value };
+          try {
+            localStorage.setItem("int-crm:rating_ranges", JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const saveRatingRange = async (level: 1 | 2 | 3 | 4 | 5) => {
+    const trimmed = editingRangeVal.trim();
+    if (!trimmed) {
+      setEditingRangeLevel(null);
+      return;
+    }
+    const next = { ...ratingRanges, [level]: trimmed };
+    setRatingRanges(next);
+    setEditingRangeLevel(null);
+    try {
+      localStorage.setItem("int-crm:rating_ranges", JSON.stringify(next));
+    } catch {}
+    const { error } = await (supabase as any).from("system_settings").upsert(
+      {
+        key: "crm_rating_ranges",
+        value: next,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "key" },
+    );
+    if (error) {
+      console.error("[kpi] save rating range failed:", error);
+      toast.error(
+        isAr
+          ? `فشل حفظ النسبة في قاعدة البيانات: ${error.message}`
+          : `Failed to save percentage range: ${error.message}`,
+      );
+      return;
+    }
+    toast.success(isAr ? "تم تحديث نطاق النسبة المئوية" : "Rating percentage updated");
+  };
 
   // Merge DB kpi_evaluations into evalStore when loaded
   useEffect(() => {
@@ -1562,9 +1640,78 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
                       <div className="mt-1 text-xs font-bold text-foreground">
                         {isAr ? meta.titleAr : meta.titleEn}
                       </div>
-                      <div className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${meta.bg} ${meta.color}`}>
-                        {meta.range}
-                      </div>
+                      {editingRangeLevel === level ? (
+                        <div
+                          className="mt-1 flex items-center gap-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            autoFocus
+                            value={editingRangeVal}
+                            onChange={(e) => setEditingRangeVal(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                void saveRatingRange(level);
+                              } else if (e.key === "Escape") {
+                                setEditingRangeLevel(null);
+                              }
+                            }}
+                            className="h-6 w-20 rounded-md border border-orange-500/50 bg-background px-1.5 text-[10px] font-bold text-foreground focus:outline-hidden focus:ring-1 focus:ring-orange-500/40"
+                          />
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void saveRatingRange(level);
+                            }}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-emerald-600 text-white hover:bg-emerald-700"
+                            title={isAr ? "حفظ" : "Save"}
+                          >
+                            <Check className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingRangeLevel(null);
+                            }}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-secondary"
+                            title={isAr ? "إلغاء" : "Cancel"}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="mt-1 flex items-center gap-1">
+                          <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${meta.bg} ${meta.color}`}>
+                            {ratingRanges[level] ?? meta.range}
+                          </span>
+                          {!isManagerMode && (
+                            <span
+                              role="button"
+                              tabIndex={0}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingRangeLevel(level);
+                                setEditingRangeVal(ratingRanges[level] ?? meta.range);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  setEditingRangeLevel(level);
+                                  setEditingRangeVal(ratingRanges[level] ?? meta.range);
+                                }
+                              }}
+                              title={isAr ? "تعديل النسبة المئوية" : "Edit percentage range"}
+                              className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground/70 hover:bg-secondary hover:text-foreground transition"
+                            >
+                              <Pencil className="h-2.5 w-2.5" />
+                            </span>
+                          )}
+                        </div>
+                      )}
                       <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
                         {isAr ? meta.descAr : meta.descEn}
                       </p>

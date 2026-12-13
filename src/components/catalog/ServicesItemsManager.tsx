@@ -373,6 +373,9 @@ export function ServicesItemsManager({ panel }: ServicesItemsManagerProps) {
                     <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-muted-foreground w-56">
                       {isAr ? "التصنيف" : "Category"}
                     </th>
+                    <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-muted-foreground w-28">
+                      {isAr ? "القسم" : "Department"}
+                    </th>
                     <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       {isAr ? "الوصف" : "Description"}
                     </th>
@@ -401,6 +404,21 @@ export function ServicesItemsManager({ panel }: ServicesItemsManagerProps) {
                         <span className="inline-flex items-center rounded-md bg-secondary/80 px-2 py-0.5 text-xs font-medium text-muted-foreground border border-border">
                           {item.category}
                         </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        {item.department ? (
+                          <span
+                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                              item.department === "AV"
+                                ? "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400"
+                                : "bg-teal-500/10 text-teal-700 dark:text-teal-400"
+                            }`}
+                          >
+                            {item.department}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground leading-relaxed">
                         {item.description}
@@ -924,6 +942,7 @@ export function ItemModal({
   const [name, setName] = useState(item?.name || "");
   const [type, setType] = useState<"item" | "service">(item?.type || "item");
   const [category, setCategory] = useState(item?.category || (categories[0]?.name ?? ""));
+  const [department, setDepartment] = useState<"AV" | "LC" | "">(item?.department || "");
   const [description, setDescription] = useState(item?.description || "");
   const [costPrice, setCostPrice] = useState(item?.costPrice?.toString() || "");
 
@@ -936,6 +955,7 @@ export function ItemModal({
       name: name.trim(),
       type,
       category: category.trim(),
+      department: department || null,
       description: description.trim(),
       costPrice: costPrice.trim() ? Number(costPrice) : undefined,
     };
@@ -1015,6 +1035,20 @@ export function ItemModal({
                   {c.name}
                 </option>
               ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              {isAr ? "القسم (AV / LC)" : "Department (AV / LC)"}
+            </label>
+            <select
+              value={department}
+              onChange={(e) => setDepartment(e.target.value as "AV" | "LC" | "")}
+              className="h-10 w-full rounded-lg border border-border bg-transparent px-3 text-sm outline-none focus:border-primary"
+            >
+              <option value="">{isAr ? "— غير محدد —" : "— Unassigned —"}</option>
+              <option value="AV">AV</option>
+              <option value="LC">LC</option>
             </select>
           </div>
           <div>

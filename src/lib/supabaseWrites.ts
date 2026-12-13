@@ -1053,6 +1053,7 @@ export async function sbAddCatalogItem(item: any) {
     name: item.name,
     type: item.type,
     category: item.category,
+    department: item.department || null,
     description: item.description,
     cost_price: item.costPrice,
   });
@@ -1067,6 +1068,7 @@ export async function sbUpdateCatalogItem(id: string, item: any) {
       name: item.name,
       type: item.type,
       category: item.category,
+      department: item.department || null,
       description: item.description,
       cost_price: item.costPrice,
     })

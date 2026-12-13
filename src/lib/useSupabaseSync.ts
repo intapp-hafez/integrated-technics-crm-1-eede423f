@@ -808,6 +808,7 @@ export function useSupabaseSync() {
         name: i.name,
         type: i.type,
         category: i.category,
+        department: i.department === "AV" || i.department === "LC" ? i.department : null,
         description: i.description,
         costPrice: i.cost_price ? Number(i.cost_price) : undefined,
         createdAt: i.created_at,
