@@ -20,6 +20,7 @@ export const ar: Dict = {
   activities: "الأنشطة",
   projects: "الحسابات",
   servicesItems: "الأنظمة",
+  presalesOffers: "عروض ما قبل البيع",
   employees: "الموظفون",
   registeredAccounts: "الحسابات المسجلة",
   managers: "المديرون",

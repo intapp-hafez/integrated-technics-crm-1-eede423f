@@ -65,6 +65,7 @@ import { Route as AdminServicesItemsRouteImport } from './routes/admin.services-
 import { Route as AdminSecurityRouteImport } from './routes/admin.security'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminProjectsRouteImport } from './routes/admin.projects'
+import { Route as AdminPresalesOffersRouteImport } from './routes/admin.presales-offers'
 import { Route as AdminPipelineRouteImport } from './routes/admin.pipeline'
 import { Route as AdminOffersRouteImport } from './routes/admin.offers'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
@@ -393,6 +394,11 @@ const AdminProjectsRoute = AdminProjectsRouteImport.update({
   path: '/projects',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminPresalesOffersRoute = AdminPresalesOffersRouteImport.update({
+  id: '/presales-offers',
+  path: '/presales-offers',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminPipelineRoute = AdminPipelineRouteImport.update({
   id: '/pipeline',
   path: '/pipeline',
@@ -659,6 +665,7 @@ export interface FileRoutesByFullPath {
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/offers': typeof AdminOffersRouteWithChildren
   '/admin/pipeline': typeof AdminPipelineRoute
+  '/admin/presales-offers': typeof AdminPresalesOffersRoute
   '/admin/projects': typeof AdminProjectsRouteWithChildren
   '/admin/reports': typeof AdminReportsRouteWithChildren
   '/admin/security': typeof AdminSecurityRoute
@@ -757,6 +764,7 @@ export interface FileRoutesByTo {
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/offers': typeof AdminOffersRouteWithChildren
   '/admin/pipeline': typeof AdminPipelineRoute
+  '/admin/presales-offers': typeof AdminPresalesOffersRoute
   '/admin/projects': typeof AdminProjectsRouteWithChildren
   '/admin/security': typeof AdminSecurityRoute
   '/admin/services-items': typeof AdminServicesItemsRoute
@@ -859,6 +867,7 @@ export interface FileRoutesById {
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/offers': typeof AdminOffersRouteWithChildren
   '/admin/pipeline': typeof AdminPipelineRoute
+  '/admin/presales-offers': typeof AdminPresalesOffersRoute
   '/admin/projects': typeof AdminProjectsRouteWithChildren
   '/admin/reports': typeof AdminReportsRouteWithChildren
   '/admin/security': typeof AdminSecurityRoute
@@ -964,6 +973,7 @@ export interface FileRouteTypes {
     | '/admin/notifications'
     | '/admin/offers'
     | '/admin/pipeline'
+    | '/admin/presales-offers'
     | '/admin/projects'
     | '/admin/reports'
     | '/admin/security'
@@ -1062,6 +1072,7 @@ export interface FileRouteTypes {
     | '/admin/notifications'
     | '/admin/offers'
     | '/admin/pipeline'
+    | '/admin/presales-offers'
     | '/admin/projects'
     | '/admin/security'
     | '/admin/services-items'
@@ -1163,6 +1174,7 @@ export interface FileRouteTypes {
     | '/admin/notifications'
     | '/admin/offers'
     | '/admin/pipeline'
+    | '/admin/presales-offers'
     | '/admin/projects'
     | '/admin/reports'
     | '/admin/security'
@@ -1646,6 +1658,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminProjectsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/presales-offers': {
+      id: '/admin/presales-offers'
+      path: '/presales-offers'
+      fullPath: '/admin/presales-offers'
+      preLoaderRoute: typeof AdminPresalesOffersRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/pipeline': {
       id: '/admin/pipeline'
       path: '/pipeline'
@@ -2079,6 +2098,7 @@ interface AdminRouteChildren {
   AdminNotificationsRoute: typeof AdminNotificationsRouteWithChildren
   AdminOffersRoute: typeof AdminOffersRouteWithChildren
   AdminPipelineRoute: typeof AdminPipelineRoute
+  AdminPresalesOffersRoute: typeof AdminPresalesOffersRoute
   AdminProjectsRoute: typeof AdminProjectsRouteWithChildren
   AdminReportsRoute: typeof AdminReportsRouteWithChildren
   AdminSecurityRoute: typeof AdminSecurityRoute
@@ -2108,6 +2128,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminNotificationsRoute: AdminNotificationsRouteWithChildren,
   AdminOffersRoute: AdminOffersRouteWithChildren,
   AdminPipelineRoute: AdminPipelineRoute,
+  AdminPresalesOffersRoute: AdminPresalesOffersRoute,
   AdminProjectsRoute: AdminProjectsRouteWithChildren,
   AdminReportsRoute: AdminReportsRouteWithChildren,
   AdminSecurityRoute: AdminSecurityRoute,

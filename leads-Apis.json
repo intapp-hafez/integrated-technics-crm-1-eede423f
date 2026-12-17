@@ -56,7 +56,7 @@
     "materials": "leads.industry_en (legacy free-text summary only; actual structured Systems are linked via lead_catalog_items -> catalog_items)",
     "systems": "lead_catalog_items table (columns: id, lead_id, catalog_item_id, quantity, created_at) joined with catalog_items (columns: id, name, type, category, department, description, cost_price, created_at)",
     "departments": "Computed array of distinct catalog_items.department values ('AV' | 'LC') across a lead's linked systems — exposed directly on the leads_with_departments view",
-    "attached_files": "attachments table (where parent_table='leads' and parent_id=leads.id) -> public URL via storage bucket 'lead-attachments' + storage_path",
+    "attached_files": "attachments table (where parent_table='lead' and parent_id=leads.id) -> authenticated download via /storage/v1/object/authenticated/lead-attachments/{{storage_path}} or signed URL",
     "qualified_at": "leads.qualified_at (ISO-8601 UTC — stamped once when status transitions to 'qualified'; does not change on unrelated edits)",
     "approved_at": "leads.updated_at (ISO-8601 UTC — legacy; prefer qualified_at for qualification timestamp)"
   },
@@ -141,9 +141,9 @@
       "id": "get-lead-attachments",
       "name": "Fetch Attached Files Metadata for a Lead",
       "method": "GET",
-      "url": "https://wzbeyuohnyxacghxkbea.supabase.co/rest/v1/attachments?parent_table=eq.leads&parent_id=eq.{{lead_id}}&select=id,name_en,name_ar,storage_path,mime,size_bytes,created_at&order=created_at.desc",
+      "url": "https://wzbeyuohnyxacghxkbea.supabase.co/rest/v1/attachments?parent_table=eq.lead&parent_id=eq.{{lead_id}}&select=id,name_en,name_ar,storage_path,mime,size_bytes,created_at&order=created_at.desc",
       "query_params": {
-        "parent_table": "eq.leads",
+        "parent_table": "eq.lead",
         "parent_id": "eq.{{lead_id}}",
         "select": "id,name_en,name_ar,storage_path,mime,size_bytes,created_at",
         "order": "created_at.desc"
@@ -161,10 +161,10 @@
     },
     {
       "id": "download-lead-attachment",
-      "name": "Fetch / Download Lead Attachment File (Public Bucket URL)",
+      "name": "Fetch / Download Lead Attachment File (Authenticated Bucket URL)",
       "method": "GET",
-      "url": "https://wzbeyuohnyxacghxkbea.supabase.co/storage/v1/object/public/lead-attachments/{{storage_path}}",
-      "notes": "Replace {{storage_path}} with the storage_path returned by get-lead-attachments."
+      "url": "https://wzbeyuohnyxacghxkbea.supabase.co/storage/v1/object/authenticated/lead-attachments/{{storage_path}}",
+      "notes": "Requires Authorization: Bearer {{USER_JWT_ACCESS_TOKEN}} header (or POST /storage/v1/object/sign/lead-attachments/{{storage_path}} for a temporary signed URL). Replace {{storage_path}} with the storage_path returned by get-lead-attachments."
     },
     {
       "id": "list-pipeline-stages",

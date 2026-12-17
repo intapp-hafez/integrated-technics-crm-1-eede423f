@@ -13,6 +13,12 @@ export const TABLES_TO_BACKUP = [
   "catalog_items",
   "clients",
   "consultants",
+  "crm_kpi_assignments",
+  "crm_kpi_evaluation_items",
+  "crm_kpi_evaluations",
+  "crm_kpi_metrics",
+  "crm_kpi_periods",
+  "crm_kpi_review_actions",
   "departments",
   "email_delivery_logs",
   "email_jobs",
@@ -20,6 +26,7 @@ export const TABLES_TO_BACKUP = [
   "history",
   "ip_blocklist",
   "ip_whitelist",
+  "kpi_evaluations",
   "lead_catalog_items",
   "lead_notes",
   "leads",
@@ -34,6 +41,7 @@ export const TABLES_TO_BACKUP = [
   "presales_cost_items",
   "presales_financial_offers",
   "presales_handover_records",
+  "presales_offers",
   "profiles",
   "project_members",
   "project_requests",
@@ -52,7 +60,7 @@ export const TABLES_TO_BACKUP = [
   "user_roles",
 ];
 
-export async function createBackup(tablesToBackup = TABLES_TO_BACKUP) {
+export async function createBackup(tablesToBackup?: string[]) {
   const backupData: Record<string, any[]> = {};
 
   // Dynamically check existing tables via RPC if available
@@ -66,9 +74,10 @@ export async function createBackup(tablesToBackup = TABLES_TO_BACKUP) {
     /* RPC might not exist or fail — fall back to requested list */
   }
 
+  const baseList = tablesToBackup ?? Array.from(new Set([...TABLES_TO_BACKUP, ...(dbTables ?? [])])).sort();
   const validTables = dbTables
-    ? tablesToBackup.filter((t) => dbTables.includes(t))
-    : tablesToBackup;
+    ? baseList.filter((t) => dbTables.includes(t))
+    : baseList;
 
   let failedCount = 0;
 

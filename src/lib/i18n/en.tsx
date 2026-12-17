@@ -18,6 +18,7 @@ export const en = {
   activities: "Activities",
   projects: "Accounts",
   servicesItems: "Systems",
+  presalesOffers: "Presales Offers",
   employees: "Employees",
   registeredAccounts: "Registered Accounts",
   managers: "Managers",

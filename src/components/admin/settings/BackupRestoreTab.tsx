@@ -9,19 +9,22 @@ export function BackupRestoreTab() {
   const { dir } = useI18n();
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [availableTables, setAvailableTables] = useState<string[]>(TABLES_TO_BACKUP);
   const [selectedTables, setSelectedTables] = useState<string[]>(TABLES_TO_BACKUP);
-  const [missingTables, setMissingTables] = useState<string[]>([]);
+  const [autoIncludedTables, setAutoIncludedTables] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     async function checkTables() {
       const { data, error } = await supabase.rpc("get_all_tables" as any);
       if (error || !data) return;
-      const allTables = data.map((d: any) => d.table_name);
-      // Filter out tables that are already in TABLES_TO_BACKUP
-      const unlisted = allTables.filter((t: string) => !TABLES_TO_BACKUP.includes(t));
+      const allTables: string[] = data.map((d: any) => d.table_name).filter(Boolean);
+      const unlisted = allTables.filter((t) => !TABLES_TO_BACKUP.includes(t));
+      const merged = Array.from(new Set([...TABLES_TO_BACKUP, ...allTables])).sort();
+      setAvailableTables(merged);
       if (unlisted.length > 0) {
-        setMissingTables(unlisted);
+        setAutoIncludedTables(unlisted);
+        setSelectedTables((prev) => Array.from(new Set([...prev, ...unlisted])));
       }
     }
     checkTables();
@@ -90,25 +93,22 @@ export function BackupRestoreTab() {
         </p>
       </div>
 
-      {missingTables.length > 0 && (
-        <div className="rounded-lg border border-warning/50 bg-warning/10 p-4 text-warning-foreground">
+      {autoIncludedTables.length > 0 && (
+        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4 text-emerald-900 dark:text-emerald-200">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
+            <Database className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
             <div>
-              <h3 className="text-sm font-bold">Unlisted Tables Detected</h3>
+              <h3 className="text-sm font-bold">New Database Tables Auto-Included</h3>
               <p className="mt-1 text-xs">
-                The following tables exist in your database but are not included in the standard backup script:
+                The following database tables were dynamically discovered and automatically included in the backup list:
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
-                {missingTables.map((t) => (
+                {autoIncludedTables.map((t) => (
                   <span key={t} className="rounded bg-background px-2 py-1 text-xs font-medium border border-border">
                     {t}
                   </span>
                 ))}
               </div>
-              <p className="mt-2 text-xs opacity-80">
-                To include them, please update <code>TABLES_TO_BACKUP</code> in the source code.
-              </p>
             </div>
           </div>
         </div>
@@ -126,16 +126,16 @@ export function BackupRestoreTab() {
               <button
                 onClick={() =>
                   setSelectedTables(
-                    selectedTables.length === TABLES_TO_BACKUP.length ? [] : TABLES_TO_BACKUP
+                    selectedTables.length === availableTables.length ? [] : availableTables
                   )
                 }
                 className="text-xs font-semibold text-primary hover:underline"
               >
-                {selectedTables.length === TABLES_TO_BACKUP.length ? "Deselect All" : "Select All"}
+                {selectedTables.length === availableTables.length ? "Deselect All" : "Select All"}
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-2">
-              {TABLES_TO_BACKUP.map((table) => (
+              {availableTables.map((table) => (
                 <label
                   key={table}
                   className="flex cursor-pointer items-center gap-2 rounded hover:bg-accent/50 px-2 py-1"

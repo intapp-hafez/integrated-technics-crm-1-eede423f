@@ -6,6 +6,14 @@ import tailwindcss from "@tailwindcss/vite";
 
 // Target: a single static `dist/` directory for IIS hosting.
 export default defineConfig({
+  server: {
+    proxy: {
+      "/api/presales": {
+        target: "http://127.0.0.1:5003",
+        changeOrigin: true,
+      },
+    },
+  },
   resolve: {
     alias: {
       "@": "/src",

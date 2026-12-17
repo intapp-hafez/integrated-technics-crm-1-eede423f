@@ -13,6 +13,7 @@ import {
   StageTransitionDialog,
   type StageTransitionPayload,
 } from "@/components/pipeline/StageTransitionDialog";
+import { PresalesOffersTab } from "@/components/leads/PresalesOffersTab";
 import { actions, useStoreState, getLeadProbability, canUserApproveLeads } from "@/lib/store";
 import { useRole } from "@/lib/role";
 import { useRef, useState } from "react";
@@ -153,6 +154,7 @@ export function LeadDetailsPage({ leadId }: { leadId: string }) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showCatalogModal, setShowCatalogModal] = useState(false);
+  const [detailTab, setDetailTab] = useState<"overview" | "presales_offers">("overview");
   const [timelinePage, setTimelinePage] = useState(1);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const qc = useQueryClient();
@@ -753,6 +755,37 @@ export function LeadDetailsPage({ leadId }: { leadId: string }) {
         </div>
       </div>
 
+      {/* Detail Tabs */}
+      <div className="mb-5 flex items-center gap-2 border-b border-border pb-3">
+        <button
+          type="button"
+          onClick={() => setDetailTab("overview")}
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold transition ${
+            detailTab === "overview"
+              ? "bg-primary text-primary-foreground shadow-[var(--shadow-brand)]"
+              : "bg-card text-foreground ring-1 ring-border hover:bg-accent"
+          }`}
+        >
+          <Building2 className="h-3.5 w-3.5" />
+          <span>{lang === "ar" ? "نظرة عامة" : "Overview"}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setDetailTab("presales_offers")}
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold transition ${
+            detailTab === "presales_offers"
+              ? "bg-orange-500 text-white shadow-sm"
+              : "bg-card text-foreground ring-1 ring-border hover:bg-accent"
+          }`}
+        >
+          <ClipboardList className="h-3.5 w-3.5" />
+          <span>{lang === "ar" ? "عروض ما قبل البيع" : "Presales Offers"}</span>
+        </button>
+      </div>
+
+      {detailTab === "presales_offers" ? (
+        <PresalesOffersTab leadId={leadId} />
+      ) : (
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Left: Timeline */}
         <div className="lg:col-span-2">
@@ -1428,6 +1461,7 @@ export function LeadDetailsPage({ leadId }: { leadId: string }) {
           </div>
         </div>
       </div>
+      )}
       <StageTransitionDialog
         open={!!transitionPayload}
         payload={transitionPayload}

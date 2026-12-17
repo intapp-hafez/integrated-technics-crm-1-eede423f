@@ -64,6 +64,7 @@ const adminNav: NavItem[] = [
   { to: "/admin/activities", icon: CalendarCheck, key: "activities" },
   { to: "/admin/projects", icon: Briefcase, key: "projects" },
   { to: "/admin/services-items", icon: Box, key: "servicesItems" as any },
+  { to: "/admin/presales-offers", icon: FileBadge, key: "presalesOffers" as any },
   // { to: "/admin/offers", icon: FileBadge, key: "offers" },
   { to: "/admin/managers", icon: Users, key: "managers" },
   { to: "/admin/employees", icon: UserCircle2, key: "employees" },

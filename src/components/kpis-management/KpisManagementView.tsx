@@ -81,6 +81,7 @@ import {
 } from "@/components/kpis-management/KpiSubTabsPart2";
 import { AdminKpiEnginePanel } from "@/components/kpi-engine/AdminKpiEnginePanel";
 import { ManagerKpiEvaluatePanel } from "@/components/kpi-engine/ManagerKpiEvaluatePanel";
+import { KpiSystemGuidePanel } from "@/components/kpis-management/KpiSystemGuidePanel";
 
 const EVAL_STORAGE_KEY = "int_crm_kpi_evaluations_v1";
 
@@ -91,7 +92,7 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
   const isManagerMode = mode === "manager";
   const currentYear = new Date().getFullYear();
 
-  const [workspace, setWorkspace] = useState<"engine" | "scorecard">("engine");
+  const [workspace, setWorkspace] = useState<"engine" | "scorecard" | "guide">("engine");
   const [tab, setTab] = useState<KpiTabKey>("overview");
   const [period, setPeriod] = useState<PeriodKey>("full_year");
   const [sectorFilter, setSectorFilter] = useState<string>("all");
@@ -873,6 +874,17 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
           >
             {isAr ? "بطاقة أداء المبيعات" : "Sales Scorecard"}
           </button>
+          <button
+            onClick={() => setWorkspace("guide")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all ${
+              workspace === "guide"
+                ? "bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            <span>{isAr ? "دليل النظام والقياس" : "System Guide"}</span>
+          </button>
         </div>
       </div>
 
@@ -942,7 +954,11 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
         </div>
       )}
 
-      {workspace === "engine" ? (
+      {workspace === "guide" ? (
+        <div className="mt-5">
+          <KpiSystemGuidePanel isAr={isAr} />
+        </div>
+      ) : workspace === "engine" ? (
         isManagerMode ? (
           <ManagerKpiEvaluatePanel
             isAr={isAr}
