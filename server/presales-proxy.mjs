@@ -1,10 +1,37 @@
 import http from "node:http";
 import https from "node:https";
-import { URL } from "node:url";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, URL } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PROJECT_ROOT = path.resolve(__dirname, "..");
+
+function loadOffersApiKey() {
+  if (process.env.OFFERS_API_KEY) return process.env.OFFERS_API_KEY.trim();
+  const candidates = [
+    path.join(PROJECT_ROOT, "presales-apis", "OFFERS_API_KEY.txt"),
+    path.join(PROJECT_ROOT, ".env"),
+  ];
+  for (const filePath of candidates) {
+    try {
+      if (!fs.existsSync(filePath)) continue;
+      const raw = fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, "");
+      for (const line of raw.split(/\r?\n/)) {
+        const m = line.match(/^\s*OFFERS_API_KEY\s*=\s*(.+?)\s*$/);
+        if (m && m[1]) return m[1].replace(/^["']|["']$/g, "");
+      }
+      // If file only contains the raw key without KEY= prefix
+      const trimmed = raw.trim();
+      if (trimmed && !trimmed.includes("=") && !trimmed.includes("\n")) return trimmed;
+    } catch {}
+  }
+  return "";
+}
 
 const PORT = Number(process.env.PORT || 5003);
 const PRESALES_BASE_URL = (process.env.PRESALES_BASE_URL || "https://10.10.12.12:5002").replace(/\/$/, "");
-const OFFERS_API_KEY = process.env.OFFERS_API_KEY || "";
+const OFFERS_API_KEY = loadOffersApiKey();
 const SUPABASE_URL = (process.env.SUPABASE_URL || "https://wzbeyuohnyxacghxkbea.supabase.co").replace(/\/$/, "");
 const SUPABASE_ANON_KEY =
   process.env.SUPABASE_ANON_KEY ||
@@ -48,82 +75,84 @@ async function verifySupabaseUser(authHeader) {
   }
 }
 
-function proxyPresalesGet(targetUrl, res, { stream = false } = {}) {
-  const parsed = new URL(targetUrl);
-  const client = parsed.protocol === "https:" ? https : http;
-  const req = client.request(
-    parsed,
-    {
-      method: "GET",
-      agent: parsed.protocol === "https:" ? presalesAgent : undefined,
-      headers: {
-        "x-api-key": OFFERS_API_KEY,
-        Accept: stream ? "*/*" : "application/json",
-      },
-    },
-    (upstream) => {
-      setCors(res);
-      if (stream) {
-        const headers = {};
-        if (upstream.headers["content-type"]) headers["Content-Type"] = upstream.headers["content-type"];
-        if (upstream.headers["content-disposition"]) {
-          headers["Content-Disposition"] = upstream.headers["content-disposition"];
-        }
-        if (upstream.headers["content-length"]) headers["Content-Length"] = upstream.headers["content-length"];
-        res.writeHead(upstream.statusCode || 502, headers);
-        upstream.pipe(res);
-        return;
-      }
-
-      const chunks = [];
-      upstream.on("data", (c) => chunks.push(c));
-      upstream.on("end", () => {
-        const raw = Buffer.concat(chunks).toString("utf8");
-        res.writeHead(upstream.statusCode || 502, {
-          "Content-Type": upstream.headers["content-type"] || "application/json; charset=utf-8",
-        });
-        res.end(raw);
-      });
-    },
-  );
-
-  req.on("error", (err) => {
-    console.error("[presales-proxy] upstream error:", err.message);
-    sendJson(res, 502, { error: `Presales server unreachable: ${err.message}` });
-  });
-  req.end();
-}
-
-function fetchPresalesOffersJson(leadId) {
-  return new Promise((resolve) => {
-    const parsed = new URL(`${PRESALES_BASE_URL}/api/leads/${encodeURIComponent(leadId)}/offers`);
+function requestUpstream(targetUrl, { stream = false } = {}) {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(targetUrl);
     const client = parsed.protocol === "https:" ? https : http;
     const req = client.request(
       parsed,
       {
         method: "GET",
         agent: parsed.protocol === "https:" ? presalesAgent : undefined,
-        headers: { "x-api-key": OFFERS_API_KEY, Accept: "application/json" },
+        headers: {
+          "x-api-key": OFFERS_API_KEY,
+          Accept: stream ? "*/*" : "application/json",
+        },
       },
-      (upstream) => {
-        const chunks = [];
-        upstream.on("data", (c) => chunks.push(c));
-        upstream.on("end", () => {
-          if (upstream.statusCode !== 200) {
-            resolve(null);
-            return;
-          }
-          try {
-            resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-          } catch {
-            resolve(null);
-          }
-        });
-      },
+      (upstream) => resolve(upstream),
     );
-    req.on("error", () => resolve(null));
+    req.on("error", reject);
     req.end();
   });
+}
+
+async function requestPresalesWithFallback(targetUrl, opts) {
+  try {
+    return await requestUpstream(targetUrl, opts);
+  } catch (err) {
+    // If https:// failed with a TLS/SSL error against an HTTP port, retry with http://
+    if (targetUrl.startsWith("https://")) {
+      const httpUrl = "http://" + targetUrl.slice(8);
+      return await requestUpstream(httpUrl, opts);
+    }
+    throw err;
+  }
+}
+
+async function proxyPresalesGet(targetUrl, res, { stream = false } = {}) {
+  try {
+    const upstream = await requestPresalesWithFallback(targetUrl, { stream });
+    setCors(res);
+    if (stream) {
+      const headers = {};
+      if (upstream.headers["content-type"]) headers["Content-Type"] = upstream.headers["content-type"];
+      if (upstream.headers["content-disposition"]) {
+        headers["Content-Disposition"] = upstream.headers["content-disposition"];
+      }
+      if (upstream.headers["content-length"]) headers["Content-Length"] = upstream.headers["content-length"];
+      res.writeHead(upstream.statusCode || 502, headers);
+      upstream.pipe(res);
+      return;
+    }
+
+    const chunks = [];
+    upstream.on("data", (c) => chunks.push(c));
+    upstream.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      res.writeHead(upstream.statusCode || 502, {
+        "Content-Type": upstream.headers["content-type"] || "application/json; charset=utf-8",
+      });
+      res.end(raw);
+    });
+  } catch (err) {
+    console.error("[presales-proxy] upstream error:", err.message);
+    sendJson(res, 502, { error: `Presales server unreachable: ${err.message}` });
+  }
+}
+
+async function fetchPresalesOffersJson(leadId) {
+  try {
+    const upstream = await requestPresalesWithFallback(
+      `${PRESALES_BASE_URL}/api/leads/${encodeURIComponent(leadId)}/offers`,
+      { stream: false },
+    );
+    const chunks = [];
+    for await (const c of upstream) chunks.push(c);
+    if (upstream.statusCode !== 200) return null;
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    return null;
+  }
 }
 
 function readJsonBody(req) {
@@ -141,7 +170,7 @@ function readJsonBody(req) {
   });
 }
 
-const server = http.createServer(async (req, res) => {
+const handler = async (req, res) => {
   setCors(res);
   if (req.method === "OPTIONS") {
     res.writeHead(204);
@@ -215,18 +244,49 @@ const server = http.createServer(async (req, res) => {
   // 2) GET /api/presales/file?url=<signed_presales_url>
   if (reqUrl.pathname === "/api/presales/file") {
     const fileUrl = reqUrl.searchParams.get("url") || "";
-    const allowedPrefix = `${PRESALES_BASE_URL}/api/offers/file/`;
-    if (!fileUrl.startsWith(allowedPrefix)) {
+    try {
+      const parsedFile = new URL(fileUrl);
+      const baseParsed = new URL(PRESALES_BASE_URL);
+      if (
+        parsedFile.hostname !== baseParsed.hostname ||
+        parsedFile.port !== baseParsed.port ||
+        !parsedFile.pathname.startsWith("/api/offers/file/")
+      ) {
+        sendJson(res, 400, { error: "Invalid file URL" });
+        return;
+      }
+      await proxyPresalesGet(fileUrl, res, { stream: true });
+    } catch {
       sendJson(res, 400, { error: "Invalid file URL" });
-      return;
     }
-    proxyPresalesGet(fileUrl, res, { stream: true });
     return;
   }
 
   sendJson(res, 404, { error: "Not found" });
-});
+};
+
+const pfxPath = process.env.HTTPS_PFX_PATH;
+const certPath = process.env.SSL_CERT_PATH;
+const keyPath = process.env.SSL_KEY_PATH;
+
+let server;
+let proto = "http";
+if (pfxPath && fs.existsSync(pfxPath)) {
+  server = https.createServer(
+    { pfx: fs.readFileSync(pfxPath), passphrase: process.env.HTTPS_PFX_PASS || "" },
+    handler,
+  );
+  proto = "https";
+} else if (certPath && keyPath && fs.existsSync(certPath) && fs.existsSync(keyPath)) {
+  server = https.createServer(
+    { cert: fs.readFileSync(certPath), key: fs.readFileSync(keyPath) },
+    handler,
+  );
+  proto = "https";
+} else {
+  server = http.createServer(handler);
+}
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`[presales-proxy] listening on http://0.0.0.0:${PORT} -> ${PRESALES_BASE_URL}`);
+  console.log(`[presales-proxy] listening on ${proto}://0.0.0.0:${PORT} -> ${PRESALES_BASE_URL}`);
 });

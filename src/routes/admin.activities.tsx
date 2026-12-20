@@ -32,6 +32,7 @@ import {
   LayoutList,
   Grid3X3,
   Pencil,
+  SlidersHorizontal,
 } from "lucide-react";
 import { EditActivityModal } from "@/components/activities/EditActivityModal";
 import type { Activity } from "@/lib/store";
@@ -39,6 +40,7 @@ import { useRole } from "@/lib/role";
 import { NewActivityDialog } from "@/components/activities/NewActivityDialog";
 import { ActivityApprovalCard } from "@/components/activities/ActivityApprovalCard";
 import { RejectActivityDialog } from "@/components/activities/RejectActivityDialog";
+import { AdvancedFilterTab, type AdvancedDrillDown } from "@/components/activities/AdvancedFilterTab";
 import { toast } from "sonner";
 import {
   Table,
@@ -95,13 +97,14 @@ const ACT_I18N: Record<string, any> = {
   Handover: "typeHandover",
 };
 
-type Period = "today" | "yesterday" | "week" | "month" | "all";
+type Period = "today" | "yesterday" | "week" | "last14" | "thisMonth" | "month" | "all" | "advanced";
 const PERIODS: { key: Period }[] = [
   { key: "today" },
   { key: "yesterday" },
   { key: "week" },
   { key: "month" },
   { key: "all" },
+  { key: "advanced" },
 ];
 
 function startOfDay(d: Date) {
@@ -110,7 +113,7 @@ function startOfDay(d: Date) {
   return x;
 }
 function inPeriod(dateStr: string, period: Period): boolean {
-  if (period === "all") return true;
+  if (period === "all" || period === "advanced") return true;
   const d = startOfDay(new Date(dateStr + "T00:00:00"));
   const today = startOfDay(new Date());
   if (period === "today") return d.getTime() === today.getTime();
@@ -123,6 +126,14 @@ function inPeriod(dateStr: string, period: Period): boolean {
     const w = new Date(today);
     w.setDate(today.getDate() - 6);
     return d >= w && d <= today;
+  }
+  if (period === "last14") {
+    const w = new Date(today);
+    w.setDate(today.getDate() - 13);
+    return d >= w && d <= today;
+  }
+  if (period === "thisMonth") {
+    return d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth();
   }
   if (period === "month") {
     const m = new Date(today);
@@ -321,15 +332,46 @@ function ActivitiesPage() {
     today: t("periodToday"),
     yesterday: t("periodYesterday"),
     week: t("periodWeek"),
+    last14: isAr ? "آخر 14 يوم" : "Last 14 Days",
+    thisMonth: isAr ? "هذا الشهر" : "This Month",
     month: t("periodMonth"),
     all: t("periodAll"),
+    advanced: isAr ? "فلتر متقدم" : "Advanced Filter",
   };
   const periodSubMap: Record<Period, string> = {
     today: t("periodTodaySub"),
     yesterday: t("periodYesterdaySub"),
     week: t("periodWeekSub"),
+    last14: isAr ? "أنشطة آخر 14 يوم" : "Activities in the last 14 days",
+    thisMonth: isAr ? "أنشطة هذا الشهر" : "Activities in the current month",
     month: t("periodMonthSub"),
     all: t("periodAllSub"),
+    advanced: isAr
+      ? "جدول تفصيلي لأنشطة الموظفين حسب الفترة"
+      : "Employee activity breakdown across time windows",
+  };
+
+  const handleAdvancedDrillDown = ({ owner, period: advP, type, status }: AdvancedDrillDown) => {
+    const mappedPeriod: Period =
+      advP === "last7"
+        ? "week"
+        : advP === "last14"
+          ? "last14"
+          : advP === "thisMonth"
+            ? "thisMonth"
+            : advP;
+    setPeriod(mappedPeriod);
+    setOwnerFilter(owner);
+    setFilter(type ?? "all");
+    if (status) setStatusFilter(status);
+    navigate({
+      to: "/admin/activities",
+      search: {
+        owner,
+        period: mappedPeriod,
+        ...(type && type !== "all" ? { type } : {}),
+      } as any,
+    });
   };
   const activePeriodLabel = periodLabelMap[period];
   const activePeriodSub = periodSubMap[period];
@@ -450,6 +492,7 @@ function ActivitiesPage() {
         <div className="flex flex-wrap gap-2 px-5">
           {PERIODS.map((p) => {
             const active = p.key === period;
+            const TabIcon = p.key === "advanced" ? SlidersHorizontal : CalendarDays;
             return (
               <button
                 key={p.key}
@@ -463,9 +506,9 @@ function ActivitiesPage() {
                     : "border-transparent bg-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground"
                 }`}
               >
-                <CalendarDays className={`h-4 w-4 ${active ? "text-primary" : ""}`} />
+                <TabIcon className={`h-4 w-4 ${active ? "text-primary" : ""}`} />
                 {periodLabelMap[p.key]}
-                {active && (
+                {active && p.key !== "advanced" && (
                   <span className="ms-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">
                     {activities.filter((a) => inPeriod(a.dueDate, p.key)).length}
                   </span>
@@ -476,7 +519,8 @@ function ActivitiesPage() {
         </div>
 
         {/* KPI strip */}
-        <div className="grid grid-cols-2 gap-3 border-t border-border bg-card p-5 md:grid-cols-5">
+        {period !== "advanced" && (
+          <div className="grid grid-cols-2 gap-3 border-t border-border bg-card p-5 md:grid-cols-5">
           <button
             onClick={() => setStatusFilter("all")}
             className={`text-start transition rounded-xl p-1 -m-1 ring-2 ${statusFilter === "all" ? "ring-primary/40" : "ring-transparent hover:ring-border"}`}
@@ -533,10 +577,19 @@ function ActivitiesPage() {
               sub={fmtH(kpis.mins)}
             />
           </button>
-        </div>
+          </div>
+        )}
       </div>
 
-      {/* Employee performance strip */}
+      {period === "advanced" ? (
+        <AdvancedFilterTab
+          activities={activities}
+          getOwnerPhoto={getOwnerPhoto}
+          onDrillDown={handleAdvancedDrillDown}
+        />
+      ) : (
+        <>
+          {/* Employee performance strip */}
       <div className="mb-6">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -1125,6 +1178,8 @@ function ActivitiesPage() {
             </div>
           )}
         </div>
+      )}
+        </>
       )}
 
       {open && <NewActivityDialog onClose={() => setOpen(false)} />}

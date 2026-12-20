@@ -188,6 +188,10 @@ export function PresalesOffersTab({ leadId }: { leadId: string }) {
             errMsg = isAr
               ? "خادم وسيط عروض ما قبل البيع غير مشغّل أو غير مربوط على المسار /api/presales"
               : "Presales proxy is not running or not routed at /api/presales (start server/presales-proxy.mjs on port 5003).";
+          } else if (resp.status === 405 || resp.status === 406) {
+            errMsg = isAr
+              ? `خادم IIS لم يوجّه الطلب إلى الوسيط (${resp.status}). تأكد من تحديث web.config وتفعيل IIS ARR Proxy.`
+              : `IIS returned HTTP ${resp.status} instead of forwarding /api/presales to port 5003. Deploy updated dist/web.config and enable IIS ARR Server Proxy.`;
           } else if (resp.status === 500 && !text.trim()) {
             errMsg = isAr
               ? "تعذر الاتصال بالخادم الوسيط (المنفذ 5003 غير مشغّل)"

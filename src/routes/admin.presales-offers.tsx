@@ -91,10 +91,16 @@ function AdminPresalesOffersPage() {
 
       if (!resp.ok) {
         let msg = `HTTP ${resp.status}`;
-        try {
-          const b = await resp.json();
-          if (b?.error) msg = b.error;
-        } catch {}
+        if (resp.status === 405 || resp.status === 406) {
+          msg = isAr
+            ? `خادم IIS لم يوجّه الطلب إلى الوسيط (${resp.status}). تأكد من تحديث web.config وتفعيل IIS ARR Proxy.`
+            : `IIS returned HTTP ${resp.status} instead of forwarding /api/presales to port 5003. Deploy updated dist/web.config and enable IIS ARR Server Proxy.`;
+        } else {
+          try {
+            const b = await resp.json();
+            if (b?.error) msg = b.error;
+          } catch {}
+        }
         throw new Error(msg);
       }
 
