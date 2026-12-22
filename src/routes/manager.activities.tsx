@@ -1,6 +1,6 @@
 import { formatDate } from "@/lib/utils";
 import React from "react";
-import { createFileRoute, useSearch } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { useI18n } from "@/lib/i18n";
 import { actions, useStoreState } from "@/lib/store";
@@ -23,11 +23,13 @@ import {
   LayoutList,
   Grid3X3,
   Pencil,
+  SlidersHorizontal,
 } from "lucide-react";
 import type { Activity, ActivityStatus } from "@/lib/store";
 import { NewActivityDialog } from "@/components/activities/NewActivityDialog";
 import { EditActivityModal } from "@/components/activities/EditActivityModal";
 import { ActivityApprovalCard } from "@/components/activities/ActivityApprovalCard";
+import { AdvancedFilterTab, type AdvancedDrillDown } from "@/components/activities/AdvancedFilterTab";
 import { useRole } from "@/lib/role";
 import { cairoIsoDate } from "@/lib/cairoTime";
 import { useMyTeam } from "@/lib/useMyTeam";
@@ -85,6 +87,7 @@ function ManagerActivitiesPage() {
     if (e?.photo) return e.photo;
     return undefined;
   };
+  const navigate = useNavigate();
   const searchParams = (useSearch({ strict: false }) || {}) as {
     type?: string;
     period?: string;
@@ -108,7 +111,9 @@ function ManagerActivitiesPage() {
     "all",
     searchParams.type,
   );
-  const [timeTab, setTimeTab] = usePersistentState<"today" | "working5" | "thisMonth" | "upcoming" | "past" | "all">(
+  const [timeTab, setTimeTab] = usePersistentState<
+    "today" | "yesterday" | "working5" | "last7" | "last14" | "thisMonth" | "upcoming" | "past" | "all" | "advanced"
+  >(
     "int-crm:filter:manager-activities:timeTab",
     "today",
     (searchParams.period === "week" || searchParams.period === "upcoming" || searchParams.period === "all")
@@ -159,6 +164,42 @@ function ManagerActivitiesPage() {
   }, [today]);
 
   const currentMonth = today.slice(0, 7);
+
+  const shiftIsoDays = (baseIso: string, deltaDays: number) => {
+    const d = new Date(baseIso + "T12:00:00");
+    d.setDate(d.getDate() + deltaDays);
+    return d.toISOString().slice(0, 10);
+  };
+  const yesterdayIso = shiftIsoDays(today, -1);
+  const last7StartIso = shiftIsoDays(today, -6);
+  const last14StartIso = shiftIsoDays(today, -13);
+
+  const handleAdvancedDrillDown = ({ owner: emp, period: advP, type, status: st }: AdvancedDrillDown) => {
+    const mappedTab =
+      advP === "today"
+        ? "today"
+        : advP === "yesterday"
+          ? "yesterday"
+          : advP === "last7"
+            ? "last7"
+            : advP === "last14"
+              ? "last14"
+              : advP === "thisMonth"
+                ? "thisMonth"
+                : "all";
+    setTimeTab(mappedTab);
+    setOwner(emp);
+    setTypeFilter(type && type !== "all" ? type : "all");
+    if (st) setStatus(st);
+    navigate({
+      to: "/manager/activities",
+      search: {
+        owner: emp,
+        period: mappedTab,
+        ...(type && type !== "all" ? { type } : {}),
+      } as any,
+    });
+  };
 
   const matchesActivityType = (actualType: string, selectedFilter: string): boolean => {
     if (selectedFilter === "all") return true;
@@ -214,7 +255,10 @@ function ManagerActivitiesPage() {
         if (status !== "all" && a.status !== status) return false;
         if (typeFilter !== "all" && !matchesActivityType(a.type, typeFilter)) return false;
         if (timeTab === "today") return a.dueDate === today;
+        if (timeTab === "yesterday") return a.dueDate === yesterdayIso;
         if (timeTab === "working5") return working5Days.has(a.dueDate);
+        if (timeTab === "last7") return a.dueDate >= last7StartIso && a.dueDate <= today;
+        if (timeTab === "last14") return a.dueDate >= last14StartIso && a.dueDate <= today;
         if (timeTab === "thisMonth") return a.dueDate.startsWith(currentMonth);
         if (timeTab === "upcoming") return a.dueDate > today;
         if (timeTab === "past") return a.dueDate < today;
@@ -225,7 +269,7 @@ function ManagerActivitiesPage() {
         if (ord !== 0) return ord;
         return (a.dueDate + a.time).localeCompare(b.dueDate + b.time);
       });
-  }, [teamActivities, owner, status, typeFilter, timeTab, today, working5Days, currentMonth]);
+  }, [teamActivities, owner, status, typeFilter, timeTab, today, yesterdayIso, working5Days, last7StartIso, last14StartIso, currentMonth]);
 
   const totalRows = filtered.length;
   const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
@@ -352,22 +396,49 @@ function ManagerActivitiesPage() {
           { id: "upcoming", label: isAr ? "القادمة" : "Upcoming" },
           { id: "past", label: isAr ? "السابقة" : "Past" },
           { id: "all", label: isAr ? "كل الأوقات" : "All Time" },
+          { id: "advanced", label: isAr ? "فلتر متقدم" : "Advanced Filter" },
         ].map((tab) => (
           <button
             key={tab.id}
             onClick={() => setTimeTab(tab.id as any)}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
               timeTab === tab.id
                 ? "bg-primary text-primary-foreground shadow-sm"
                 : "text-muted-foreground hover:bg-accent hover:text-foreground"
             }`}
           >
+            {tab.id === "advanced" && <SlidersHorizontal className="h-3.5 w-3.5" />}
             {tab.label}
           </button>
         ))}
+        {(timeTab === "yesterday" || timeTab === "last7" || timeTab === "last14") && (
+          <span className="ms-auto inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+            {timeTab === "yesterday"
+              ? isAr ? "أمس" : "Yesterday"
+              : timeTab === "last7"
+                ? isAr ? "آخر 7 أيام" : "Last 7 Days"
+                : isAr ? "آخر 14 يوم" : "Last 14 Days"}
+            <button
+              type="button"
+              onClick={() => setTimeTab("today")}
+              className="hover:text-foreground"
+              aria-label="Clear period"
+            >
+              ×
+            </button>
+          </span>
+        )}
       </div>
 
-      {/* Filters */}
+      {timeTab === "advanced" ? (
+        <AdvancedFilterTab
+          activities={teamActivities}
+          getOwnerPhoto={getOwnerPhoto}
+          onDrillDown={handleAdvancedDrillDown}
+        />
+      ) : (
+        <>
+          {/* Filters */}
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-0.5">
           <button
@@ -775,6 +846,8 @@ function ManagerActivitiesPage() {
             </div>
           )}
         </div>
+      )}
+        </>
       )}
       {open && <NewActivityDialog onClose={() => setOpen(false)} />}
       {showImport && <ExcelImportModal type="activities" onClose={() => setShowImport(false)} />}
