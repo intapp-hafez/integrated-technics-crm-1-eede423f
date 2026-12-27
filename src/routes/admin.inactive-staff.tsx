@@ -111,7 +111,7 @@ export function InactiveStaffPage() {
       if (u?.active === false || (u as any)?.status === "inactive") return false;
 
       // Exclude admin and presales roles
-      if (u?.role === "admin" || u?.role === "presales") return false;
+      if (u?.role === "admin" || u?.role === "superadmin" || u?.role === "presales") return false;
       if (
         Array.isArray((u as any)?.roles) &&
         ((u as any).roles.includes("admin") || (u as any).roles.includes("presales"))

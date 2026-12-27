@@ -54,11 +54,16 @@ export const TABLES_TO_BACKUP = [
   "security_audit_logs",
   "security_events",
   "security_scan_runs",
+  "activities_monitoring_settings",
   "smtp_settings",
   "sticky_notes",
+  "sys_locations",
+  "sys_nationalities",
   "system_settings",
   "user_roles",
 ];
+
+const TABLES_ALLOWLIST = new Set(TABLES_TO_BACKUP);
 
 export async function createBackup(tablesToBackup?: string[]) {
   const backupData: Record<string, any[]> = {};
@@ -103,7 +108,9 @@ export async function createBackup(tablesToBackup?: string[]) {
 }
 
 export async function restoreBackup(backupData: Record<string, any[]>) {
-  const tables = Object.keys(backupData).filter((t) => backupData[t] && backupData[t].length > 0);
+  const tables = Object.keys(backupData).filter(
+    (t) => TABLES_ALLOWLIST.has(t) && Array.isArray(backupData[t]) && backupData[t].length > 0,
+  );
 
   let successCount = 0;
   for (const table of tables) {

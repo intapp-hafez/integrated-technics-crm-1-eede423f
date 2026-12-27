@@ -51,7 +51,11 @@ function setCors(res) {
 
 function sendJson(res, status, body) {
   setCors(res);
-  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
+  });
   res.end(JSON.stringify(body));
 }
 

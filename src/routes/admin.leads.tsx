@@ -536,7 +536,7 @@ function LeadsPage() {
                     {s.count}
                   </span>
                   <span
-                    className="font-mono text-[10px] font-bold"
+                    className="font-mono text-xs font-extrabold"
                     style={{ color }}
                   >
                     {fmtMoney(s.value)}

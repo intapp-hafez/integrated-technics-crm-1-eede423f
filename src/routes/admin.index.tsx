@@ -591,7 +591,7 @@ function downloadCsv(filename: string, csv: string) {
 function AdminDashboard() {
   const navigate = useNavigate();
   const { t, lang } = useI18n();
-  const { profile, role } = useAuth();
+  const { profile, role, isSuperAdmin } = useAuth();
   const [range, setRange] = useState<RangeKey>("30d");
   const { data, isLoading, isFetching, refetch } = useDashboardData(range);
   const { onlineUserIds, users } = useStoreState();
@@ -801,19 +801,21 @@ function AdminDashboard() {
           </div>
           <ChevronRight className="ms-auto h-4 w-4 text-muted-foreground transition group-hover:text-sky-600 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
         </Link>
-        <Link
-          to="/admin/settings"
-          className="group flex items-center gap-3.5 rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-emerald-50/90 via-teal-50/40 to-emerald-100/30 p-4 shadow-[var(--shadow-soft)] transition-all hover:shadow-md hover:border-emerald-300 dark:border-emerald-900/40 dark:bg-emerald-950/20"
-        >
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 transition-transform group-hover:scale-105">
-            <UserPlus className="h-5 w-5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-bold text-foreground">{t("inviteUser")}</div>
-            <div className="text-xs text-muted-foreground">{t("onboardTeammate")}</div>
-          </div>
-          <ChevronRight className="ms-auto h-4 w-4 text-muted-foreground transition group-hover:text-emerald-600 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
-        </Link>
+        {isSuperAdmin && (
+          <Link
+            to="/admin/settings"
+            className="group flex items-center gap-3.5 rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-emerald-50/90 via-teal-50/40 to-emerald-100/30 p-4 shadow-[var(--shadow-soft)] transition-all hover:shadow-md hover:border-emerald-300 dark:border-emerald-900/40 dark:bg-emerald-950/20"
+          >
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 transition-transform group-hover:scale-105">
+              <UserPlus className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-bold text-foreground">{t("inviteUser")}</div>
+              <div className="text-xs text-muted-foreground">{t("onboardTeammate")}</div>
+            </div>
+            <ChevronRight className="ms-auto h-4 w-4 text-muted-foreground transition group-hover:text-emerald-600 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+          </Link>
+        )}
       </div>
 
       {/* KPIs */}

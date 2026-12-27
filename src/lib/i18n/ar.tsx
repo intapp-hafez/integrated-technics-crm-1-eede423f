@@ -29,6 +29,7 @@ export const ar: Dict = {
   history: "سجل العمليات",
   settings: "الإعدادات",
   securityCenter: "مركز الأمان",
+  userPermissions: "صلاحيات المستخدمين",
   userRoles: "صلاحيات المستخدمين",
   myLeads: "عملائي",
   ourLeads: "فرص فريقنا",

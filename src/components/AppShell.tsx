@@ -144,15 +144,16 @@ const presalesNav: NavItem[] = [
 ];
 
 interface Props {
-  panel: "admin" | "employee" | "manager" | "finance" | "presales";
+  panel: "superadmin" | "admin" | "employee" | "manager" | "finance" | "presales";
   user: { name: string; role: string; initials: string; photo?: string };
   children: ReactNode;
   pageTitle: string;
 }
 
-export function AppShell({ panel, user, children, pageTitle }: Props) {
+export function AppShell({ panel: rawPanel, user, children, pageTitle }: Props) {
+  const panel = rawPanel === "superadmin" ? "admin" : rawPanel;
   const { t, dir, lang } = useI18n();
-  const { signOut, role: authRole, profile } = useAuth();
+  const { signOut, role: authRole, profile, isSuperAdmin, userPermissions } = useAuth();
   const { registeredAccountsPublic } = useStoreState();
   
   useSupabaseSync();
@@ -178,9 +179,28 @@ export function AppShell({ panel, user, children, pageTitle }: Props) {
       photo: profile.avatar_url ?? undefined,
     };
   }
+  const routeToPageKey = (to: string): string | null => {
+    if (to === "/admin") return "dashboard";
+    const seg = to.replace(/^\/admin\//, "").split("/")[0];
+    return seg || null;
+  };
   let nav =
     panel === "admin"
-      ? adminNav
+      ? adminNav.filter((item) => {
+          if (
+            !isSuperAdmin &&
+            (item.to === "/admin/settings" ||
+              item.to === "/admin/security" ||
+              item.to === "/admin/user-permissions")
+          ) {
+            return false;
+          }
+          if (!isSuperAdmin) {
+            const pk = routeToPageKey(item.to);
+            if (pk && userPermissions[pk] && !userPermissions[pk].read) return false;
+          }
+          return true;
+        })
       : panel === "manager"
         ? managerNav
         : panel === "finance"

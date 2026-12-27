@@ -12,12 +12,12 @@ const STORAGE_KEY = "intcrm:approved_widget_pos";
 export function PendingApprovalFloatingWidget() {
   const { dir, lang } = useI18n();
   const isAr = lang === "ar";
-  const { user, profile } = useAuth();
+  const { user, profile, hasFullAdminAccess } = useAuth();
   const navigate = useNavigate();
 
   const storeState = useStoreState();
   const canApproveLeads = canUserApproveLeads(
-    true,
+    hasFullAdminAccess,
     user?.id,
     profile?.id,
     storeState?.settings?.leadApprovalConfig?.authorizedAdminIds,
@@ -210,7 +210,7 @@ export function PendingApprovalFloatingWidget() {
     return found?.name || "—";
   };
 
-  if (!position) return null;
+  if (!hasFullAdminAccess || !position) return null;
 
   // Flyout positioning: decide whether to open above or below, left or right
   const isNearBottom = position.y > window.innerHeight / 2;

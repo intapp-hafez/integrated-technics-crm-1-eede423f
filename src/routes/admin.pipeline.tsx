@@ -40,6 +40,8 @@ function PipelinePage() {
   const [activeStage, setActiveStage] = useState<string | null>(null);
   const [employeeFilter, setEmployeeFilter] = useState<string[]>([]);
   const [stageFilter, setStageFilter] = useState<string[]>([]);
+  const [stagePages, setStagePages] = useState<Record<string, number>>({});
+  const STAGE_PAGE_SIZE = 10;
   const [pending, setPending] = useState<StageTransitionPayload | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const scrollBy = (dir: 1 | -1) =>
@@ -341,12 +343,19 @@ function PipelinePage() {
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" aria-hidden />
                 )}
               </button>
-              <div className="mb-2 px-1 font-mono text-[10px] text-muted-foreground">
+              <div className="mb-2 px-1 font-mono text-xs font-extrabold text-foreground/85">
                 {fmtMoney(totalValue)}
               </div>
 
               <div className="min-h-[80px] space-y-2">
-                {stageLeads.map((l) => {
+                {(() => {
+                  const totalStagePages = Math.max(1, Math.ceil(stageLeads.length / STAGE_PAGE_SIZE));
+                  const curStagePage = Math.min(stagePages[stage.key] ?? 1, totalStagePages);
+                  const pagedStageLeads = stageLeads.slice(
+                    (curStagePage - 1) * STAGE_PAGE_SIZE,
+                    curStagePage * STAGE_PAGE_SIZE,
+                  );
+                  return pagedStageLeads.map((l) => {
                   const isWonOrLost = l.status === "won" || l.status === "lost";
                   return (
                   <div
@@ -367,7 +376,9 @@ function PipelinePage() {
                     }}
                     onClick={() => {
                       const targetRoute =
-                        role === "admin" ? "/admin/leads/$leadId" : "/employee/leads/$leadId";
+                        role === "admin" || role === "superadmin"
+                          ? "/admin/leads/$leadId"
+                          : "/employee/leads/$leadId";
                       navigate({ to: targetRoute, params: { leadId: l.id } });
                     }}
                     className={`group cursor-pointer rounded-lg border bg-card p-3 shadow-sm transition ${!isWonOrLost ? "active:cursor-grabbing" : ""} ${
@@ -384,7 +395,11 @@ function PipelinePage() {
                         <div className="truncate text-xs text-muted-foreground">{l.contact}</div>
                       </div>
                       <Link
-                        to={role === "admin" ? "/admin/leads/$leadId" : "/employee/leads/$leadId"}
+                        to={
+                          role === "admin" || role === "superadmin"
+                            ? "/admin/leads/$leadId"
+                            : "/employee/leads/$leadId"
+                        }
                         params={{ leadId: l.id }}
                         onClick={(e) => e.stopPropagation()}
                         className="text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:text-primary"
@@ -434,13 +449,48 @@ function PipelinePage() {
                     })()}
                   </div>
                 );
-                })}
+                });
+                })()}
                 {stageLeads.length === 0 && (
                   <div className="rounded-lg border border-dashed border-border py-6 text-center text-[11px] text-muted-foreground">
                     {t("dropLeadsHere")}
                   </div>
                 )}
               </div>
+              {stageLeads.length > STAGE_PAGE_SIZE && (() => {
+                const totalStagePages = Math.ceil(stageLeads.length / STAGE_PAGE_SIZE);
+                const curStagePage = Math.min(stagePages[stage.key] ?? 1, totalStagePages);
+                return (
+                  <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-[10px]">
+                    <button
+                      type="button"
+                      disabled={curStagePage <= 1}
+                      onClick={() =>
+                        setStagePages((prev) => ({ ...prev, [stage.key]: Math.max(1, curStagePage - 1) }))
+                      }
+                      className="rounded border border-border bg-background px-2 py-0.5 font-semibold hover:bg-accent disabled:opacity-40"
+                    >
+                      Prev
+                    </button>
+                    <span className="font-mono font-semibold text-muted-foreground">
+                      {curStagePage} / {totalStagePages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={curStagePage >= totalStagePages}
+                      onClick={() =>
+                        setStagePages((prev) => ({
+                          ...prev,
+                          [stage.key]: Math.min(totalStagePages, curStagePage + 1),
+                        }))
+                      }
+                      className="rounded border border-border bg-background px-2 py-0.5 font-semibold hover:bg-accent disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
           );
         })}

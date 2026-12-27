@@ -1,7 +1,8 @@
-import { useEffect, useState, useCallback } from "react";
-import { Check, X, Clock, ShieldCheck, ShieldX, AlertCircle } from "lucide-react";
+import { useEffect, useState, useCallback, useMemo } from "react";
+import { Check, X, Clock, ShieldCheck, ShieldX, AlertCircle, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useStoreState } from "@/lib/store";
 import {
   Dialog,
   DialogContent,
@@ -24,6 +25,8 @@ type Req = {
   budget: number | null;
   status: "pending" | "approved" | "rejected";
   decision_note: string | null;
+  decided_by?: string | null;
+  decided_at?: string | null;
   created_at: string;
   requested_by: string;
   requester?: { full_name_en: string | null } | null;
@@ -35,8 +38,12 @@ type Req = {
 };
 
 export function ProjectRequestsPanel({ mode }: { mode: "approver" | "mine" }) {
+  const { users } = useStoreState();
   const [rows, setRows] = useState<Req[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<Req | null>(null);
   const [rejectReason, setRejectReason] = useState("");
@@ -136,7 +143,46 @@ export function ProjectRequestsPanel({ mode }: { mode: "approver" | "mine" }) {
     load();
   };
 
-  const visible = rows.filter((r) => activeTab === "all" || r.status === activeTab);
+  const resolveUserName = useCallback(
+    (id?: string | null) => {
+      if (!id) return null;
+      const u = users.find((usr) => usr.profileId === id || usr.id === id);
+      return u?.name || null;
+    },
+    [users],
+  );
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (activeTab !== "all" && r.status !== activeTab) return false;
+      if (!q) return true;
+      const decider = resolveUserName(r.decided_by) ?? "";
+      return [
+        r.name_en,
+        r.client_name_en,
+        r.contact_name_en,
+        r.email,
+        r.phone,
+        r.requester?.full_name_en ?? "",
+        r.decision_note ?? "",
+        decider,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [rows, activeTab, search, resolveUserName]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeTab, search]);
+
+  const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
+  const paginated = useMemo(
+    () => visible.slice((page - 1) * pageSize, page * pageSize),
+    [visible, page, pageSize],
+  );
 
   const TABS = [
     { id: "all", label: "All" },
@@ -147,13 +193,25 @@ export function ProjectRequestsPanel({ mode }: { mode: "approver" | "mine" }) {
 
   return (
     <div className="rounded-xl border border-border bg-card p-4">
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-display text-sm font-bold">
           {mode === "approver" ? "Accounts · Requests" : "My accounts"}
         </h3>
-        <button onClick={load} className="text-[11px] font-semibold text-primary hover:underline">
-          Refresh
-        </button>
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search account, contact, requester, approver..."
+              className="h-8 w-64 rounded-lg border border-border bg-background ps-8 pe-3 text-xs focus:border-primary focus:outline-none"
+            />
+          </div>
+          <button onClick={load} className="text-[11px] font-semibold text-primary hover:underline">
+            Refresh
+          </button>
+        </div>
       </div>
 
       <div className="mb-4 flex gap-2 border-b border-border">
@@ -203,7 +261,7 @@ export function ProjectRequestsPanel({ mode }: { mode: "approver" | "mine" }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {visible.map((r) => (
+              {paginated.map((r) => (
                 <tr key={r.id} className="hover:bg-muted/50 transition-colors">
                   <td className="px-4 py-3 align-top">
                     <div className="font-bold text-foreground text-[13px]">{r.name_en}</div>
@@ -326,14 +384,44 @@ export function ProjectRequestsPanel({ mode }: { mode: "approver" | "mine" }) {
                         </button>
                       )}
                       {r.status === "approved" && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
-                          <ShieldCheck className="h-3 w-3" /> Approved
-                        </span>
+                        <div className="flex flex-col items-end gap-1">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+                            <ShieldCheck className="h-3 w-3" /> Approved
+                          </span>
+                          {resolveUserName(r.decided_by) && (
+                            <span className="text-[10px] text-muted-foreground">
+                              Approved by{" "}
+                              <span className="font-semibold text-foreground">
+                                {resolveUserName(r.decided_by)}
+                              </span>
+                            </span>
+                          )}
+                          {r.decided_at && (
+                            <span className="text-[10px] text-muted-foreground">
+                              {new Date(r.decided_at).toLocaleString()}
+                            </span>
+                          )}
+                        </div>
                       )}
                       {r.status === "rejected" && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 ring-1 ring-rose-200">
-                          <ShieldX className="h-3 w-3" /> Rejected
-                        </span>
+                        <div className="flex flex-col items-end gap-1">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 ring-1 ring-rose-200">
+                            <ShieldX className="h-3 w-3" /> Rejected
+                          </span>
+                          {resolveUserName(r.decided_by) && (
+                            <span className="text-[10px] text-muted-foreground">
+                              Rejected by{" "}
+                              <span className="font-semibold text-foreground">
+                                {resolveUserName(r.decided_by)}
+                              </span>
+                            </span>
+                          )}
+                          {r.decided_at && (
+                            <span className="text-[10px] text-muted-foreground">
+                              {new Date(r.decided_at).toLocaleString()}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                   </td>
@@ -341,6 +429,35 @@ export function ProjectRequestsPanel({ mode }: { mode: "approver" | "mine" }) {
               ))}
             </tbody>
           </table>
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs">
+              <div className="text-muted-foreground">
+                Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, visible.length)} of{" "}
+                {visible.length} requests
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page === 1}
+                  className="rounded-md border border-border bg-card px-2.5 py-1 font-semibold hover:bg-accent disabled:opacity-50"
+                >
+                  Previous
+                </button>
+                <span className="px-2 font-semibold">
+                  {page} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={page === totalPages}
+                  className="rounded-md border border-border bg-card px-2.5 py-1 font-semibold hover:bg-accent disabled:opacity-50"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

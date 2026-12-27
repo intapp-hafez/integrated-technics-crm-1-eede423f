@@ -131,8 +131,16 @@ export interface LocationCity {
   districtsAr?: Record<string, string>;
 }
 
-export type UserRoleKey = "admin" | "manager" | "presales" | "hr" | "finance" | "employee";
-export const USER_ROLES: UserRoleKey[] = ["admin", "manager", "presales", "hr", "finance", "employee"];
+export type UserRoleKey = "superadmin" | "admin" | "manager" | "presales" | "hr" | "finance" | "employee";
+export const USER_ROLES: UserRoleKey[] = [
+  "superadmin",
+  "admin",
+  "manager",
+  "presales",
+  "hr",
+  "finance",
+  "employee",
+];
 export const APP_PAGES = [
   "dashboard",
   "leads",
@@ -149,6 +157,7 @@ export const APP_PAGES = [
   "profile",
   "history",
   "settings",
+  "security",
 ] as const;
 export type AppPage = (typeof APP_PAGES)[number];
 export type CrudOp = "create" | "read" | "update" | "delete";
@@ -472,8 +481,10 @@ function defaultPermissions(): Record<UserRoleKey, RolePermission> {
       allPages.map((p) => [p, pages.includes(p) ? (crudByPage[p] ?? defaultCrud) : []]),
     ) as Record<AppPage, CrudOp[]>,
   });
+  const adminPages = allPages.filter((p) => p !== "settings" && p !== "security");
   return {
-    admin: mk(allPages, Object.fromEntries(allPages.map((p) => [p, allCrud()])), allCrud()),
+    superadmin: mk(allPages, Object.fromEntries(allPages.map((p) => [p, allCrud()])), allCrud()),
+    admin: mk(adminPages, Object.fromEntries(adminPages.map((p) => [p, allCrud()])), allCrud()),
     manager: mk(
       [
         "dashboard",

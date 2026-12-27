@@ -12,12 +12,13 @@ export function RoleProvider({ children }: { children: ReactNode }) {
 }
 
 export function useRole() {
-  const { role, isAdmin, isManager, isFinance, isPresales } = useAuth();
+  const { role, isSuperAdmin, isAdmin, isManager, isFinance, isPresales } = useAuth();
   // Default to "employee" if no role yet so legacy components don't crash before auth resolves
   const r: Role = role ?? "employee";
   return {
     role: r,
     setRole: (_r: Role) => setStoredRole(_r),
+    isSuperAdmin,
     isAdmin,
     isManager,
     isFinance,

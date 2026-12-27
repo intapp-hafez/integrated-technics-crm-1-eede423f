@@ -475,9 +475,9 @@ export const LEAD_ATTACHMENT_ALLOWED_EXT = ["pdf", "png", "jpg", "jpeg"] as cons
 
 export function validateLeadAttachment(file: File): string | null {
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-  const mimeOk = (LEAD_ATTACHMENT_ALLOWED_MIME as readonly string[]).includes(file.type);
+  const mimeOk = !file.type || (LEAD_ATTACHMENT_ALLOWED_MIME as readonly string[]).includes(file.type);
   const extOk = (LEAD_ATTACHMENT_ALLOWED_EXT as readonly string[]).includes(ext);
-  if (!mimeOk && !extOk) return "Only PDF, PNG, JPG, or JPEG files are allowed";
+  if (!mimeOk || !extOk) return "Only PDF, PNG, JPG, or JPEG files are allowed";
   if (file.size > LEAD_ATTACHMENT_MAX_BYTES) return "File is larger than 3 MB";
   if (file.size === 0) return "File is empty";
   return null;
@@ -554,8 +554,12 @@ export function validateAvatarFile(file: File): string | null {
   const allowed = ["image/png", "image/jpeg", "image/jpg", "image/webp"];
   const ext = file.name.split(".").pop()?.toLowerCase();
   const validExt = ["png", "jpg", "jpeg", "webp"].includes(ext || "");
-  if (!allowed.includes(file.type) && !validExt) {
+  const mimeOk = !file.type || allowed.includes(file.type);
+  if (!mimeOk || !validExt) {
     return "Invalid format. Allowed formats: PNG, JPG, JPEG, WEBP.";
+  }
+  if (file.size === 0) {
+    return "File is empty.";
   }
   if (file.size > MAX_AVATAR_SIZE) {
     return "File size must not exceed 1 MB.";
@@ -682,6 +686,75 @@ export type HistoryModuleDb =
   | "activity"
   | "settings"
   | "user";
+let cachedGeo: { ip: string | null; city: string | null } | null = null;
+let geoPromise: Promise<{ ip: string | null; city: string | null }> | null = null;
+
+async function getClientGeoInfo(): Promise<{ ip: string | null; city: string | null }> {
+  if (cachedGeo) return cachedGeo;
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.sessionStorage.getItem("int-crm:geo");
+      if (raw) {
+        cachedGeo = JSON.parse(raw);
+        return cachedGeo!;
+      }
+    } catch {}
+  }
+  if (!geoPromise) {
+    geoPromise = (async () => {
+      const providers = [
+        {
+          url: "https://get.geojs.io/v1/ip/geo.json",
+          parse: (d: any) => ({
+            ip: typeof d?.ip === "string" ? d.ip : null,
+            city: typeof d?.city === "string" ? d.city : null,
+          }),
+        },
+        {
+          url: "https://ipwho.is/",
+          parse: (d: any) => ({
+            ip: typeof d?.ip === "string" ? d.ip : null,
+            city: typeof d?.city === "string" ? d.city : null,
+          }),
+        },
+        {
+          url: "https://ipapi.co/json/",
+          parse: (d: any) => ({
+            ip: typeof d?.ip === "string" ? d.ip : null,
+            city: typeof d?.city === "string" ? d.city : null,
+          }),
+        },
+        {
+          url: "https://api.ipify.org?format=json",
+          parse: (d: any) => ({
+            ip: typeof d?.ip === "string" ? d.ip : null,
+            city: null,
+          }),
+        },
+      ];
+      for (const p of providers) {
+        try {
+          const res = await fetch(p.url, { signal: AbortSignal.timeout(2500) });
+          if (!res.ok) continue;
+          const data = await res.json();
+          const geo = p.parse(data);
+          if (geo.ip) {
+            cachedGeo = geo;
+            try {
+              window.sessionStorage.setItem("int-crm:geo", JSON.stringify(geo));
+            } catch {}
+            return geo;
+          }
+        } catch {
+          // try next provider
+        }
+      }
+      return { ip: null, city: null };
+    })();
+  }
+  return geoPromise;
+}
+
 export async function sbAddHistory(entry: {
   module: HistoryModuleDb;
   actionEn: string;
@@ -694,7 +767,8 @@ export async function sbAddHistory(entry: {
   detailsAr?: string;
 }) {
   if (!currentProfileId) return;
-  const { error } = await supabase.from("history").insert({
+  const geo = await getClientGeoInfo();
+  const basePayload = {
     module: entry.module as any,
     action_en: entry.actionEn,
     action_ar: entry.actionAr ?? entry.actionEn,
@@ -705,8 +779,22 @@ export async function sbAddHistory(entry: {
     target_ar: entry.targetAr ?? null,
     details_en: entry.detailsEn ?? null,
     details_ar: entry.detailsAr ?? null,
-  });
-  if (error) console.warn("[supabase] sbAddHistory failed", error);
+  };
+  const { error } = await supabase.from("history").insert({
+    ...basePayload,
+    ip_address: geo.ip,
+    city: geo.city,
+  } as any);
+  if (error) {
+    // Fallback if ip_address/city columns haven't been migrated yet
+    const msg = `${error.code ?? ""} ${error.message ?? ""}`;
+    if (msg.includes("PGRST204") || msg.includes("42703") || msg.includes("ip_address") || msg.includes("city")) {
+      const { error: fallbackErr } = await supabase.from("history").insert(basePayload);
+      if (fallbackErr) console.warn("[supabase] sbAddHistory failed", fallbackErr);
+      return;
+    }
+    console.warn("[supabase] sbAddHistory failed", error);
+  }
 }
 
 // Client-side validation mirroring the DB validate_profile_fields() trigger.

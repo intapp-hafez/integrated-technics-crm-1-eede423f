@@ -101,8 +101,10 @@ function Index() {
         return;
       }
 
-      const owned = new Set((rolesRows ?? []).map((r) => r.role as string));
-      const role = ROLE_PRIORITY.find((r) => owned.has(r)) as Role | undefined;
+      const owned = new Set((rolesRows ?? []).map((r) => String(r.role).toLowerCase()));
+      const role =
+        (ROLE_PRIORITY.find((r) => owned.has(r)) as Role | undefined) ??
+        (owned.size > 0 ? ("employee" as Role) : undefined);
       if (!role) {
         await supabase.auth.signOut();
         setError(

@@ -58,15 +58,31 @@ async function logAudit(admin: any, entry: Record<string, unknown>, req: Request
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (req.method !== "POST") return j(405, { error: "Method not allowed" });
 
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+  const dispatchSecret = Deno.env.get("EMAIL_DISPATCH_SECRET");
+  if (dispatchSecret) {
+    const provided = req.headers.get("x-dispatch-secret");
+    if (provided !== dispatchSecret) {
+      const authHeader = req.headers.get("Authorization");
+      if (!authHeader?.startsWith("Bearer ")) return j(401, { error: "Unauthorized" });
+      const { data: uData, error: uErr } = await admin.auth.getUser(authHeader.slice(7));
+      if (uErr || !uData.user) return j(401, { error: "Invalid token" });
+      const { data: roles } = await admin.from("user_roles").select("role").eq("user_id", uData.user.id);
+      if (!(roles ?? []).some((r) => r.role === "admin")) return j(403, { error: "Forbidden" });
+    }
+  }
 
   const { data: cfgRow, error: cfgErr } = await admin
     .from("smtp_settings")
     .select("*")
     .eq("id", 1)
     .maybeSingle();
-  if (cfgErr) return j(500, { error: cfgErr.message });
+  if (cfgErr) {
+    console.error("[email-dispatch] smtp_settings error:", cfgErr.message);
+    return j(500, { error: "Failed to load SMTP settings" });
+  }
   if (!cfgRow || !cfgRow.enabled) return j(200, { ok: true, skipped: "smtp_disabled" });
 
   const cfg = cfgRow;
@@ -85,7 +101,10 @@ Deno.serve(async (req) => {
     .or(`scheduled_for.is.null,scheduled_for.lte.${nowIso}`)
     .order("created_at", { ascending: true })
     .limit(20);
-  if (jobsErr) return j(500, { error: jobsErr.message });
+  if (jobsErr) {
+    console.error("[email-dispatch] email_jobs error:", jobsErr.message);
+    return j(500, { error: "Failed to query email jobs" });
+  }
   if (!jobs?.length) return j(200, { ok: true, processed: 0 });
 
   const BASE_DELAY_MS = 30_000;

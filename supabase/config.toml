@@ -1,5 +1,8 @@
 project_id = "wzbeyuohnyxacghxkbea"
 
+[auth]
+enable_signup = false
+
 # email-dispatch is called by pg_cron with the project's anon key in the
 # `apikey` header. Allow that by disabling JWT verification — the function
 # itself reads/writes only via the service role and is safe to call.

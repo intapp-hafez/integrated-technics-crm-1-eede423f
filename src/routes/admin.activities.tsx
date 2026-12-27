@@ -37,6 +37,7 @@ import {
 import { EditActivityModal } from "@/components/activities/EditActivityModal";
 import type { Activity } from "@/lib/store";
 import { useRole } from "@/lib/role";
+import { useAuth } from "@/lib/auth";
 import { NewActivityDialog } from "@/components/activities/NewActivityDialog";
 import { ActivityApprovalCard } from "@/components/activities/ActivityApprovalCard";
 import { RejectActivityDialog } from "@/components/activities/RejectActivityDialog";
@@ -147,7 +148,8 @@ function ActivitiesPage() {
   const { t, lang } = useI18n();
   const isAr = lang === "ar";
   const { isAdmin, isManager, role } = useRole();
-  const canApprove = isAdmin || isManager;
+  const { hasFullAdminAccess } = useAuth();
+  const canApprove = hasFullAdminAccess || isManager;
   const { activities, leads, settings, employees, users } = useStoreState();
 
   const getOwnerPhoto = (name?: string, fallbackPhoto?: string) => {
@@ -444,7 +446,7 @@ function ActivitiesPage() {
 
   return (
     <AppShell
-      panel={role}
+      panel={role === "superadmin" ? "admin" : role}
       user={{
         name: "",
         role: t(role as any),

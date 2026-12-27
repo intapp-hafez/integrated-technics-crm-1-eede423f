@@ -50,7 +50,7 @@ function AdminReportsPage() {
     return employees.filter((e) => {
       const u = users.find((user) => user.profileId === e.id || user.id === (e as any).userId);
       if (u?.active === false || (u as any)?.status === "inactive") return false;
-      if (u?.role === "admin") return false;
+      if (u?.role === "admin" || u?.role === "superadmin") return false;
       return true;
     });
   }, [employees, users]);

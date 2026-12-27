@@ -31,6 +31,8 @@ export function PipelineBoard({
   const [overStage, setOverStage] = useState<LeadStatus | null>(null);
   const [activeStage, setActiveStage] = useState<string | null>(null);
   const [stageFilter, setStageFilter] = useState<string[]>([]);
+  const [stagePages, setStagePages] = useState<Record<string, number>>({});
+  const STAGE_PAGE_SIZE = 10;
   const [pending, setPending] = useState<StageTransitionPayload | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -47,7 +49,7 @@ export function PipelineBoard({
   }));
 
   const getLeadDetailRoute = (leadId: string) => {
-    if (role === "admin") return { to: "/admin/leads/$leadId", params: { leadId } };
+    if (role === "admin" || role === "superadmin") return { to: "/admin/leads/$leadId", params: { leadId } };
     if (role === "manager") return { to: "/manager/leads/$leadId", params: { leadId } };
     return { to: "/employee/leads/$leadId", params: { leadId } };
   };
@@ -277,12 +279,19 @@ export function PipelineBoard({
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" aria-hidden />
                 )}
               </button>
-              <div className="mb-2 px-1 font-mono text-[10px] text-muted-foreground">
+              <div className="mb-2 px-1 font-mono text-xs font-extrabold text-foreground/85">
                 {fmtMoney(totalValue)}
               </div>
 
               <div className="min-h-[80px] space-y-2">
-                {stageLeads.map((l) => (
+                {(() => {
+                  const totalStagePages = Math.max(1, Math.ceil(stageLeads.length / STAGE_PAGE_SIZE));
+                  const curStagePage = Math.min(stagePages[stage.key] ?? 1, totalStagePages);
+                  const pagedStageLeads = stageLeads.slice(
+                    (curStagePage - 1) * STAGE_PAGE_SIZE,
+                    curStagePage * STAGE_PAGE_SIZE,
+                  );
+                  return pagedStageLeads.map((l) => (
                   <div
                     key={l.id}
                     draggable
@@ -297,7 +306,7 @@ export function PipelineBoard({
                     }}
                     onClick={() => {
                       const targetRoute =
-                        role === "admin"
+                        role === "admin" || role === "superadmin"
                           ? "/admin/leads/$leadId"
                           : role === "manager"
                             ? "/manager/leads/$leadId"
@@ -319,7 +328,7 @@ export function PipelineBoard({
                       </div>
                       <Link
                         to={
-                          role === "admin"
+                          role === "admin" || role === "superadmin"
                             ? "/admin/leads/$leadId"
                             : role === "manager"
                               ? "/manager/leads/$leadId"
@@ -379,13 +388,48 @@ export function PipelineBoard({
                       );
                     })()}
                   </div>
-                ))}
+                ));
+                })()}
                 {stageLeads.length === 0 && (
                   <div className="rounded-lg border border-dashed border-border py-6 text-center text-[11px] text-muted-foreground">
                     {t("dropLeadsHere")}
                   </div>
                 )}
               </div>
+              {stageLeads.length > STAGE_PAGE_SIZE && (() => {
+                const totalStagePages = Math.ceil(stageLeads.length / STAGE_PAGE_SIZE);
+                const curStagePage = Math.min(stagePages[stage.key] ?? 1, totalStagePages);
+                return (
+                  <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-[10px]">
+                    <button
+                      type="button"
+                      disabled={curStagePage <= 1}
+                      onClick={() =>
+                        setStagePages((prev) => ({ ...prev, [stage.key]: Math.max(1, curStagePage - 1) }))
+                      }
+                      className="rounded border border-border bg-background px-2 py-0.5 font-semibold hover:bg-accent disabled:opacity-40"
+                    >
+                      Prev
+                    </button>
+                    <span className="font-mono font-semibold text-muted-foreground">
+                      {curStagePage} / {totalStagePages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={curStagePage >= totalStagePages}
+                      onClick={() =>
+                        setStagePages((prev) => ({
+                          ...prev,
+                          [stage.key]: Math.min(totalStagePages, curStagePage + 1),
+                        }))
+                      }
+                      className="rounded border border-border bg-background px-2 py-0.5 font-semibold hover:bg-accent disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
           );
         })}

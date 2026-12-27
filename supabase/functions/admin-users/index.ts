@@ -44,6 +44,10 @@ async function logAudit(entry: Record<string, unknown>, req: Request) {
   }
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ALLOWED_ROLES = new Set(["superadmin", "admin", "manager", "presales", "hr", "finance", "employee"]);
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return j(405, { error: "Method not allowed" });
@@ -61,7 +65,8 @@ Deno.serve(async (req) => {
 
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
   const { data: roles } = await admin.from("user_roles").select("role").eq("user_id", callerId);
-  const isAdmin = (roles ?? []).some((r) => r.role === "admin");
+  const isSuperAdmin = (roles ?? []).some((r) => r.role === "superadmin");
+  const isAdmin = isSuperAdmin || (roles ?? []).some((r) => r.role === "admin");
   if (!isAdmin) return j(403, { error: "Only admins can perform this action" });
 
   let payload: any;
@@ -76,11 +81,24 @@ Deno.serve(async (req) => {
   try {
     switch (action) {
       case "create_user": {
+        if (!isSuperAdmin) {
+          return j(403, { error: "Only superadmin can create user accounts" });
+        }
+        const email = String(data.email ?? "").trim().toLowerCase();
+        const password = String(data.password ?? "");
+        const fullNameEn = String(data.full_name_en ?? "").trim();
+        const role = String(data.role ?? "employee").trim();
+        if (!EMAIL_RE.test(email)) return j(400, { error: "Invalid email address" });
+        if (password.length < 8) return j(400, { error: "Password must be at least 8 characters" });
+        if (!fullNameEn || fullNameEn.length > 150) return j(400, { error: "Invalid full_name_en" });
+        if (!ALLOWED_ROLES.has(role)) return j(400, { error: "Invalid role" });
+
         const { data: created, error: cErr } = await admin.auth.admin.createUser({
-          email: data.email,
-          password: data.password,
+          email,
+          password,
           email_confirm: true,
-          user_metadata: { full_name: data.full_name_en },
+          user_metadata: { full_name: fullNameEn },
+          app_metadata: { created_by_superadmin: true, created_by: callerId },
         });
         if (cErr || !created.user) throw new Error(cErr?.message ?? "Failed to create user");
         const newId = created.user.id;
@@ -137,9 +155,11 @@ Deno.serve(async (req) => {
         return j(200, { user_id: newId });
       }
       case "add_department": {
+        const nameEn = String(data.name_en ?? "").trim();
+        if (!nameEn || nameEn.length > 120) return j(400, { error: "Invalid department name" });
         const { error } = await admin
           .from("departments")
-          .insert({ name_en: data.name_en, name_ar: data.name_ar ?? null });
+          .insert({ name_en: nameEn, name_ar: data.name_ar ? String(data.name_ar).trim() : null });
         if (error) throw new Error(error.message);
         await logAudit(
           {
@@ -153,6 +173,7 @@ Deno.serve(async (req) => {
         return j(200, { ok: true });
       }
       case "delete_department": {
+        if (!UUID_RE.test(String(data.id ?? ""))) return j(400, { error: "Invalid department id" });
         const { error } = await admin.from("departments").delete().eq("id", data.id);
         if (error) throw new Error(error.message);
         await logAudit(
@@ -167,9 +188,11 @@ Deno.serve(async (req) => {
         return j(200, { ok: true });
       }
       case "add_position": {
+        const nameEn = String(data.name_en ?? "").trim();
+        if (!nameEn || nameEn.length > 120) return j(400, { error: "Invalid position name" });
         const { error } = await admin
           .from("positions")
-          .insert({ name_en: data.name_en, name_ar: data.name_ar ?? null });
+          .insert({ name_en: nameEn, name_ar: data.name_ar ? String(data.name_ar).trim() : null });
         if (error) throw new Error(error.message);
         await logAudit(
           {
@@ -183,6 +206,7 @@ Deno.serve(async (req) => {
         return j(200, { ok: true });
       }
       case "delete_position": {
+        if (!UUID_RE.test(String(data.id ?? ""))) return j(400, { error: "Invalid position id" });
         const { error } = await admin.from("positions").delete().eq("id", data.id);
         if (error) throw new Error(error.message);
         await logAudit(
@@ -200,7 +224,8 @@ Deno.serve(async (req) => {
         return j(400, { error: `Unknown action: ${action}` });
     }
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    return j(400, { error: msg });
+    console.error("[admin-users] error:", e);
+    const msg = e instanceof Error ? e.message : "Request failed";
+    return j(400, { error: msg.slice(0, 200) });
   }
 });

@@ -59,6 +59,7 @@ import { Route as EmployeeChatRouteImport } from './routes/employee.chat'
 import { Route as EmployeeAttendanceRouteImport } from './routes/employee.attendance'
 import { Route as EmployeeActivitiesRouteImport } from './routes/employee.activities'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
+import { Route as AdminUserPermissionsRouteImport } from './routes/admin.user-permissions'
 import { Route as AdminTodoRouteImport } from './routes/admin.todo'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminServicesItemsRouteImport } from './routes/admin.services-items'
@@ -362,6 +363,11 @@ const EmployeeActivitiesRoute = EmployeeActivitiesRouteImport.update({
 const AdminUsersRoute = AdminUsersRouteImport.update({
   id: '/users',
   path: '/users',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUserPermissionsRoute = AdminUserPermissionsRouteImport.update({
+  id: '/user-permissions',
+  path: '/user-permissions',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminTodoRoute = AdminTodoRouteImport.update({
@@ -672,6 +678,7 @@ export interface FileRoutesByFullPath {
   '/admin/services-items': typeof AdminServicesItemsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/todo': typeof AdminTodoRoute
+  '/admin/user-permissions': typeof AdminUserPermissionsRoute
   '/admin/users': typeof AdminUsersRoute
   '/employee/activities': typeof EmployeeActivitiesRouteWithChildren
   '/employee/attendance': typeof EmployeeAttendanceRoute
@@ -770,6 +777,7 @@ export interface FileRoutesByTo {
   '/admin/services-items': typeof AdminServicesItemsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/todo': typeof AdminTodoRoute
+  '/admin/user-permissions': typeof AdminUserPermissionsRoute
   '/admin/users': typeof AdminUsersRoute
   '/employee/activities': typeof EmployeeActivitiesRouteWithChildren
   '/employee/attendance': typeof EmployeeAttendanceRoute
@@ -874,6 +882,7 @@ export interface FileRoutesById {
   '/admin/services-items': typeof AdminServicesItemsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/todo': typeof AdminTodoRoute
+  '/admin/user-permissions': typeof AdminUserPermissionsRoute
   '/admin/users': typeof AdminUsersRoute
   '/employee/activities': typeof EmployeeActivitiesRouteWithChildren
   '/employee/attendance': typeof EmployeeAttendanceRoute
@@ -980,6 +989,7 @@ export interface FileRouteTypes {
     | '/admin/services-items'
     | '/admin/settings'
     | '/admin/todo'
+    | '/admin/user-permissions'
     | '/admin/users'
     | '/employee/activities'
     | '/employee/attendance'
@@ -1078,6 +1088,7 @@ export interface FileRouteTypes {
     | '/admin/services-items'
     | '/admin/settings'
     | '/admin/todo'
+    | '/admin/user-permissions'
     | '/admin/users'
     | '/employee/activities'
     | '/employee/attendance'
@@ -1181,6 +1192,7 @@ export interface FileRouteTypes {
     | '/admin/services-items'
     | '/admin/settings'
     | '/admin/todo'
+    | '/admin/user-permissions'
     | '/admin/users'
     | '/employee/activities'
     | '/employee/attendance'
@@ -1614,6 +1626,13 @@ declare module '@tanstack/react-router' {
       path: '/users'
       fullPath: '/admin/users'
       preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/user-permissions': {
+      id: '/admin/user-permissions'
+      path: '/user-permissions'
+      fullPath: '/admin/user-permissions'
+      preLoaderRoute: typeof AdminUserPermissionsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/todo': {
@@ -2105,6 +2124,7 @@ interface AdminRouteChildren {
   AdminServicesItemsRoute: typeof AdminServicesItemsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminTodoRoute: typeof AdminTodoRoute
+  AdminUserPermissionsRoute: typeof AdminUserPermissionsRoute
   AdminUsersRoute: typeof AdminUsersRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminEmployeeAccountsEmployeeIdRoute: typeof AdminEmployeeAccountsEmployeeIdRoute
@@ -2135,6 +2155,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminServicesItemsRoute: AdminServicesItemsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminTodoRoute: AdminTodoRoute,
+  AdminUserPermissionsRoute: AdminUserPermissionsRoute,
   AdminUsersRoute: AdminUsersRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminEmployeeAccountsEmployeeIdRoute: AdminEmployeeAccountsEmployeeIdRoute,

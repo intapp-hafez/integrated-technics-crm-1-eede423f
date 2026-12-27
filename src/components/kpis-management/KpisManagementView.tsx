@@ -332,7 +332,7 @@ export function KpisManagementView({ mode = "admin" }: { mode?: "admin" | "manag
     return data.profiles
       .filter((p) => {
         const role = roleMap.get(p.user_id);
-        if (p.active === false || role === "admin" || role === "manager") return false;
+        if (p.active === false || role === "admin" || role === "superadmin" || role === "manager") return false;
         if (isManagerMode && currentProfile?.id) {
           return p.manager_id === currentProfile.id;
         }

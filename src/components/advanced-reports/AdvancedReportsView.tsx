@@ -554,7 +554,7 @@ export function AdvancedReportsView({ panel }: Props) {
           (user.name && user.name.toLowerCase() === e.name.toLowerCase()),
       );
       if (u) {
-        if (u.role === "admin" || u.role === "manager" || u.active === false) {
+        if (u.role === "admin" || u.role === "superadmin" || u.role === "manager" || u.active === false) {
           return false;
         }
       }

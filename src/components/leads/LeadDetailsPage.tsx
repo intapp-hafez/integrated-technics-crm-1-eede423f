@@ -113,14 +113,14 @@ export function LeadDetailsPage({ leadId }: { leadId: string }) {
   const isAr = lang === "ar";
   const router = useRouter();
   const { role, isFinance } = useRole();
-  const panel = role;
+  const panel = role === "superadmin" ? "admin" : role;
   const isFinancePanel =
     Boolean(isFinance) ||
     panel === "finance" ||
     (typeof window !== "undefined" && window.location.pathname.startsWith("/finance")) ||
     Boolean(router.state?.location?.pathname?.startsWith("/finance"));
-  const isAdmin = role === "admin";
-  const { user: authUser, profile } = useAuth();
+  const isAdmin = role === "admin" || role === "superadmin";
+  const { user: authUser, profile, hasFullAdminAccess } = useAuth();
   const user = {
     name: profile?.full_name_en || profile?.full_name_ar || "",
     role: t(role as any),
@@ -637,11 +637,10 @@ export function LeadDetailsPage({ leadId }: { leadId: string }) {
                       depts.map((d) => (
                         <span
                           key={d}
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                            d === "AV"
-                              ? "bg-indigo-500/15 text-indigo-700"
-                              : "bg-teal-500/15 text-teal-700"
-                          }`}
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${d === "AV"
+                            ? "bg-indigo-500/15 text-indigo-700"
+                            : "bg-teal-500/15 text-teal-700"
+                            }`}
                         >
                           {d}
                         </span>
@@ -656,18 +655,18 @@ export function LeadDetailsPage({ leadId }: { leadId: string }) {
               })()}
             </div>
             {canUserApproveLeads(
-              isAdmin,
+              hasFullAdminAccess,
               authUser?.id,
               profile?.id,
               settings?.leadApprovalConfig?.authorizedAdminIds,
             ) && (
-              <button
-                onClick={() => actions.approveWon(lead.id, user.name)}
-                className="shrink-0 rounded-lg bg-amber-600 px-4 py-2 text-sm font-bold text-white hover:bg-amber-700 transition-colors shadow-sm"
-              >
-                Approve as won
-              </button>
-            )}
+                <button
+                  onClick={() => actions.approveWon(lead.id, user.name)}
+                  className="shrink-0 rounded-lg bg-amber-600 px-4 py-2 text-sm font-bold text-white hover:bg-amber-700 transition-colors shadow-sm"
+                >
+                  Approve as won
+                </button>
+              )}
           </div>
         </div>
       )}
@@ -760,11 +759,10 @@ export function LeadDetailsPage({ leadId }: { leadId: string }) {
         <button
           type="button"
           onClick={() => setDetailTab("overview")}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold transition ${
-            detailTab === "overview"
-              ? "bg-primary text-primary-foreground shadow-[var(--shadow-brand)]"
-              : "bg-card text-foreground ring-1 ring-border hover:bg-accent"
-          }`}
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold transition ${detailTab === "overview"
+            ? "bg-primary text-primary-foreground shadow-[var(--shadow-brand)]"
+            : "bg-card text-foreground ring-1 ring-border hover:bg-accent"
+            }`}
         >
           <Building2 className="h-3.5 w-3.5" />
           <span>{lang === "ar" ? "نظرة عامة" : "Overview"}</span>
@@ -772,11 +770,10 @@ export function LeadDetailsPage({ leadId }: { leadId: string }) {
         <button
           type="button"
           onClick={() => setDetailTab("presales_offers")}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold transition ${
-            detailTab === "presales_offers"
-              ? "bg-orange-500 text-white shadow-sm"
-              : "bg-card text-foreground ring-1 ring-border hover:bg-accent"
-          }`}
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold transition ${detailTab === "presales_offers"
+            ? "bg-orange-500 text-white shadow-sm"
+            : "bg-card text-foreground ring-1 ring-border hover:bg-accent"
+            }`}
         >
           <ClipboardList className="h-3.5 w-3.5" />
           <span>{lang === "ar" ? "عروض ما قبل البيع" : "Presales Offers"}</span>
@@ -786,681 +783,681 @@ export function LeadDetailsPage({ leadId }: { leadId: string }) {
       {detailTab === "presales_offers" ? (
         <PresalesOffersTab leadId={leadId} />
       ) : (
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Left: Timeline */}
-        <div className="lg:col-span-2">
-          <Section title={t("timeline")} icon={HistoryIcon}>
-            <ol className="relative ms-3 border-s border-border ps-5">
-              {leadHistory.length === 0 && (
-                <li className="text-sm text-muted-foreground">No history yet.</li>
-              )}
-              {paginatedTimeline.map((h) => (
-                <li key={h.id} className="relative pb-5 last:pb-0">
-                  <span className="absolute -start-[27px] top-1 h-3 w-3 rounded-full bg-primary ring-4 ring-background" />
-                  <div className="text-xs text-muted-foreground">
-                    {fmtTime(h.ts)} ·{" "}
-                    <span className="font-semibold text-foreground">{h.actor}</span>
-                  </div>
-                  <div className="text-sm font-semibold text-foreground">{h.action}</div>
-                  {h.details && <div className="text-xs text-muted-foreground">{h.details}</div>}
-                </li>
-              ))}
-            </ol>
-            {totalTimelinePages > 1 && (
-              <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
-                <button
-                  onClick={() => setTimelinePage((p) => Math.max(1, p - 1))}
-                  disabled={timelinePage === 1}
-                  className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-accent disabled:opacity-50"
-                >
-                  {isAr ? "السابق" : "Previous"}
-                </button>
-                <span className="text-xs text-muted-foreground">
-                  {isAr ? "صفحة" : "Page"} {timelinePage} {isAr ? "من" : "of"} {totalTimelinePages}
-                </span>
-                <button
-                  onClick={() => setTimelinePage((p) => Math.min(totalTimelinePages, p + 1))}
-                  disabled={timelinePage === totalTimelinePages}
-                  className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-accent disabled:opacity-50"
-                >
-                  {isAr ? "التالي" : "Next"}
-                </button>
-              </div>
-            )}
-          </Section>
-
-          <Section title={t("relatedActivities")} icon={CalendarCheck}>
-            {leadActivities.length > 0 && (
-              <div className="mb-4 rounded-xl bg-secondary/50 p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    <Clock4 className="h-3.5 w-3.5 text-primary" /> Time spent on this lead
-                  </div>
-                  <div className="font-mono text-lg font-bold text-foreground">
-                    {fmtH(totalMins)}
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  {Array.from(timeByOwner.entries()).map(([owner, v]) => (
-                    <div key={owner} className="flex items-center justify-between text-xs">
-                      <span className="text-foreground">
-                        {owner} <span className="text-muted-foreground">· {v.count} action(s)</span>
-                      </span>
-                      <span className="font-mono font-bold text-primary">{fmtH(v.mins)}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            {leadActivities.length === 0 && (
-              <p className="text-sm text-muted-foreground">No activities linked to this lead.</p>
-            )}
-            <div className="space-y-2">
-              {leadActivities.map((a) => (
-                <div
-                  key={a.id}
-                  className="flex items-center gap-3 rounded-lg border border-border p-3"
-                >
-                  <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    {a.type}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="font-semibold text-foreground">{a.title}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {formatDate(a.dueDate)} {a.time} · {a.owner}
-                    </div>
-                  </div>
-                  {a.estMinutes != null && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary ring-1 ring-primary/20">
-                      <Timer className="h-3 w-3" /> {fmtH(a.estMinutes)}
-                    </span>
-                  )}
-                  <span className="text-xs font-semibold capitalize text-muted-foreground">
-                    {a.status.replace("_", " ")}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Section>
-
-          <Section title={t("stageHistory")} icon={Workflow}>
-            {stageHistory.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No stage changes yet — drag this lead on the Pipeline board to log one.
-              </p>
-            ) : (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {/* Left: Timeline */}
+          <div className="lg:col-span-2">
+            <Section title={t("timeline")} icon={HistoryIcon}>
               <ol className="relative ms-3 border-s border-border ps-5">
-                {stageHistory.map((h) => {
-                  const parts = (h.details || "").split("→").map((s) => s.trim());
-                  const fromLabel = parts[0] || "";
-                  const toLabel = parts[1] || h.action.replace(/^Moved to\s*/i, "");
-                  const stageColor = (label: string) =>
-                    settings.stages.find((st) => st.label.toLowerCase() === label.toLowerCase())
-                      ?.color ?? "#64748b";
-                  return (
-                    <li key={h.id} className="relative pb-5 last:pb-0">
-                      <span className="absolute -start-[27px] top-1 h-3 w-3 rounded-full bg-primary ring-4 ring-background" />
-                      <div className="text-xs text-muted-foreground">
-                        {fmtTime(h.ts)} ·{" "}
-                        <span className="font-semibold text-foreground">{h.actor}</span>
+                {leadHistory.length === 0 && (
+                  <li className="text-sm text-muted-foreground">No history yet.</li>
+                )}
+                {paginatedTimeline.map((h) => (
+                  <li key={h.id} className="relative pb-5 last:pb-0">
+                    <span className="absolute -start-[27px] top-1 h-3 w-3 rounded-full bg-primary ring-4 ring-background" />
+                    <div className="text-xs text-muted-foreground">
+                      {fmtTime(h.ts)} ·{" "}
+                      <span className="font-semibold text-foreground">{h.actor}</span>
+                    </div>
+                    <div className="text-sm font-semibold text-foreground">{h.action}</div>
+                    {h.details && <div className="text-xs text-muted-foreground">{h.details}</div>}
+                  </li>
+                ))}
+              </ol>
+              {totalTimelinePages > 1 && (
+                <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
+                  <button
+                    onClick={() => setTimelinePage((p) => Math.max(1, p - 1))}
+                    disabled={timelinePage === 1}
+                    className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-accent disabled:opacity-50"
+                  >
+                    {isAr ? "السابق" : "Previous"}
+                  </button>
+                  <span className="text-xs text-muted-foreground">
+                    {isAr ? "صفحة" : "Page"} {timelinePage} {isAr ? "من" : "of"} {totalTimelinePages}
+                  </span>
+                  <button
+                    onClick={() => setTimelinePage((p) => Math.min(totalTimelinePages, p + 1))}
+                    disabled={timelinePage === totalTimelinePages}
+                    className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-accent disabled:opacity-50"
+                  >
+                    {isAr ? "التالي" : "Next"}
+                  </button>
+                </div>
+              )}
+            </Section>
+
+            <Section title={t("relatedActivities")} icon={CalendarCheck}>
+              {leadActivities.length > 0 && (
+                <div className="mb-4 rounded-xl bg-secondary/50 p-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      <Clock4 className="h-3.5 w-3.5 text-primary" /> Time spent on this lead
+                    </div>
+                    <div className="font-mono text-lg font-bold text-foreground">
+                      {fmtH(totalMins)}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    {Array.from(timeByOwner.entries()).map(([owner, v]) => (
+                      <div key={owner} className="flex items-center justify-between text-xs">
+                        <span className="text-foreground">
+                          {owner} <span className="text-muted-foreground">· {v.count} action(s)</span>
+                        </span>
+                        <span className="font-mono font-bold text-primary">{fmtH(v.mins)}</span>
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
-                        {fromLabel && (
+                    ))}
+                  </div>
+                </div>
+              )}
+              {leadActivities.length === 0 && (
+                <p className="text-sm text-muted-foreground">No activities linked to this lead.</p>
+              )}
+              <div className="space-y-2">
+                {leadActivities.map((a) => (
+                  <div
+                    key={a.id}
+                    className="flex items-center gap-3 rounded-lg border border-border p-3"
+                  >
+                    <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      {a.type}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-foreground">{a.title}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {formatDate(a.dueDate)} {a.time} · {a.owner}
+                      </div>
+                    </div>
+                    {a.estMinutes != null && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary ring-1 ring-primary/20">
+                        <Timer className="h-3 w-3" /> {fmtH(a.estMinutes)}
+                      </span>
+                    )}
+                    <span className="text-xs font-semibold capitalize text-muted-foreground">
+                      {a.status.replace("_", " ")}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Section>
+
+            <Section title={t("stageHistory")} icon={Workflow}>
+              {stageHistory.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No stage changes yet — drag this lead on the Pipeline board to log one.
+                </p>
+              ) : (
+                <ol className="relative ms-3 border-s border-border ps-5">
+                  {stageHistory.map((h) => {
+                    const parts = (h.details || "").split("→").map((s) => s.trim());
+                    const fromLabel = parts[0] || "";
+                    const toLabel = parts[1] || h.action.replace(/^Moved to\s*/i, "");
+                    const stageColor = (label: string) =>
+                      settings.stages.find((st) => st.label.toLowerCase() === label.toLowerCase())
+                        ?.color ?? "#64748b";
+                    return (
+                      <li key={h.id} className="relative pb-5 last:pb-0">
+                        <span className="absolute -start-[27px] top-1 h-3 w-3 rounded-full bg-primary ring-4 ring-background" />
+                        <div className="text-xs text-muted-foreground">
+                          {fmtTime(h.ts)} ·{" "}
+                          <span className="font-semibold text-foreground">{h.actor}</span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+                          {fromLabel && (
+                            <span
+                              className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold ring-1"
+                              style={{
+                                background: `${stageColor(fromLabel)}1A`,
+                                color: stageColor(fromLabel),
+                                borderColor: stageColor(fromLabel),
+                              }}
+                            >
+                              <span
+                                className="h-1.5 w-1.5 rounded-full"
+                                style={{ background: stageColor(fromLabel) }}
+                              />
+                              {fromLabel}
+                            </span>
+                          )}
+                          <span className="text-muted-foreground">→</span>
                           <span
-                            className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold ring-1"
+                            className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-bold ring-1"
                             style={{
-                              background: `${stageColor(fromLabel)}1A`,
-                              color: stageColor(fromLabel),
-                              borderColor: stageColor(fromLabel),
+                              background: `${stageColor(toLabel)}1A`,
+                              color: stageColor(toLabel),
+                              borderColor: stageColor(toLabel),
                             }}
                           >
                             <span
                               className="h-1.5 w-1.5 rounded-full"
-                              style={{ background: stageColor(fromLabel) }}
+                              style={{ background: stageColor(toLabel) }}
                             />
-                            {fromLabel}
+                            {toLabel}
                           </span>
-                        )}
-                        <span className="text-muted-foreground">→</span>
-                        <span
-                          className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-bold ring-1"
-                          style={{
-                            background: `${stageColor(toLabel)}1A`,
-                            color: stageColor(toLabel),
-                            borderColor: stageColor(toLabel),
-                          }}
-                        >
-                          <span
-                            className="h-1.5 w-1.5 rounded-full"
-                            style={{ background: stageColor(toLabel) }}
-                          />
-                          {toLabel}
-                        </span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </Section>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </Section>
 
-          <Section
-            title={isAr ? "الأنظمة المطلوبة" : "Required Systems"}
-            icon={Box}
-            action={
-              <button
-                onClick={() => setShowCatalogModal(true)}
-                disabled={isFrozen}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors ${isFrozen ? "bg-secondary text-muted-foreground cursor-not-allowed opacity-60" : "bg-primary/10 text-primary hover:bg-primary/20"}`}
-              >
-                <Plus className="h-3.5 w-3.5" /> {isAr ? "إضافة أنظمة" : "Add Systems"}
-              </button>
-            }
-          >
-            {leadItems.length === 0 ? (
-              <p className="text-center text-sm text-muted-foreground py-4">
-                {isAr ? "لا توجد أنظمة مضافة." : "No systems added yet."}
-              </p>
-            ) : (
-              <div className="overflow-x-auto rounded-xl border border-border">
-                <table className="w-full text-sm">
-                  <thead className="bg-secondary/50 text-muted-foreground">
-                    <tr>
-                      <th className="px-4 py-3 text-start font-semibold uppercase tracking-wider text-[11px]">
-                        {isAr ? "الاسم" : "Name"}
-                      </th>
-                      <th className="px-4 py-3 text-start font-semibold uppercase tracking-wider text-[11px]">
-                        {isAr ? "التصنيف" : "Category"}
-                      </th>
-                      <th className="px-4 py-3 text-end font-semibold uppercase tracking-wider text-[11px]">
-                        {isAr ? "الكمية" : "Quantity"}
-                      </th>
-                      <th className="px-4 py-3 text-end font-semibold uppercase tracking-wider text-[11px]">
-                        {isAr ? "السعر" : "Price"}
-                      </th>
-                      <th className="px-4 py-3 text-end font-semibold uppercase tracking-wider text-[11px]">
-                        {isAr ? "الإجمالي" : "Total"}
-                      </th>
-                      <th className="px-4 py-3 w-10"></th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {leadItems.map((item: any) => {
-                      const catalogItem = catalogItems.find((c) => c.id === item.catalogItemId);
-                      if (!catalogItem) return null;
-                      const price = catalogItem.costPrice || 0;
-                      const total = price * item.quantity;
-                      return (
-                        <tr key={item.id} className="transition hover:bg-secondary/20">
-                          <td className="px-4 py-3 font-medium text-foreground">
-                            {catalogItem.name}
-                          </td>
-                          <td className="px-4 py-3 text-muted-foreground">
-                            {catalogItem.category}
-                          </td>
-                          <td className="px-4 py-3 text-end font-mono text-foreground">
-                            {item.quantity}
-                          </td>
-                          <td className="px-4 py-3 text-end font-mono text-muted-foreground">
-                            {price ? `$${price.toFixed(2)}` : "-"}
-                          </td>
-                          <td className="px-4 py-3 text-end font-mono font-medium text-primary">
-                            {total ? `$${total.toFixed(2)}` : "-"}
-                          </td>
-                          <td className="px-4 py-3 text-end">
-                            <button
-                              disabled={isFrozen}
-                              onClick={async () => {
-                                if (confirm(isAr ? "حذف العنصر؟" : "Delete item?")) {
-                                  try {
-                                    await sbDeleteLeadCatalogItem(item.id);
-                                    toast.success(isAr ? "تم حذف العنصر" : "Item removed");
-                                  } catch (e: any) {
-                                    toast.error(e.message || "Error removing item");
+            <Section
+              title={isAr ? "الأنظمة المطلوبة" : "Required Systems"}
+              icon={Box}
+              action={
+                <button
+                  onClick={() => setShowCatalogModal(true)}
+                  disabled={isFrozen}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors ${isFrozen ? "bg-secondary text-muted-foreground cursor-not-allowed opacity-60" : "bg-primary/10 text-primary hover:bg-primary/20"}`}
+                >
+                  <Plus className="h-3.5 w-3.5" /> {isAr ? "إضافة أنظمة" : "Add Systems"}
+                </button>
+              }
+            >
+              {leadItems.length === 0 ? (
+                <p className="text-center text-sm text-muted-foreground py-4">
+                  {isAr ? "لا توجد أنظمة مضافة." : "No systems added yet."}
+                </p>
+              ) : (
+                <div className="overflow-x-auto rounded-xl border border-border">
+                  <table className="w-full text-sm">
+                    <thead className="bg-secondary/50 text-muted-foreground">
+                      <tr>
+                        <th className="px-4 py-3 text-start font-semibold uppercase tracking-wider text-[11px]">
+                          {isAr ? "الاسم" : "Name"}
+                        </th>
+                        <th className="px-4 py-3 text-start font-semibold uppercase tracking-wider text-[11px]">
+                          {isAr ? "التصنيف" : "Category"}
+                        </th>
+                        <th className="px-4 py-3 text-end font-semibold uppercase tracking-wider text-[11px]">
+                          {isAr ? "الكمية" : "Quantity"}
+                        </th>
+                        <th className="px-4 py-3 text-end font-semibold uppercase tracking-wider text-[11px]">
+                          {isAr ? "السعر" : "Price"}
+                        </th>
+                        <th className="px-4 py-3 text-end font-semibold uppercase tracking-wider text-[11px]">
+                          {isAr ? "الإجمالي" : "Total"}
+                        </th>
+                        <th className="px-4 py-3 w-10"></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {leadItems.map((item: any) => {
+                        const catalogItem = catalogItems.find((c) => c.id === item.catalogItemId);
+                        if (!catalogItem) return null;
+                        const price = catalogItem.costPrice || 0;
+                        const total = price * item.quantity;
+                        return (
+                          <tr key={item.id} className="transition hover:bg-secondary/20">
+                            <td className="px-4 py-3 font-medium text-foreground">
+                              {catalogItem.name}
+                            </td>
+                            <td className="px-4 py-3 text-muted-foreground">
+                              {catalogItem.category}
+                            </td>
+                            <td className="px-4 py-3 text-end font-mono text-foreground">
+                              {item.quantity}
+                            </td>
+                            <td className="px-4 py-3 text-end font-mono text-muted-foreground">
+                              {price ? `$${price.toFixed(2)}` : "-"}
+                            </td>
+                            <td className="px-4 py-3 text-end font-mono font-medium text-primary">
+                              {total ? `$${total.toFixed(2)}` : "-"}
+                            </td>
+                            <td className="px-4 py-3 text-end">
+                              <button
+                                disabled={isFrozen}
+                                onClick={async () => {
+                                  if (confirm(isAr ? "حذف العنصر؟" : "Delete item?")) {
+                                    try {
+                                      await sbDeleteLeadCatalogItem(item.id);
+                                      toast.success(isAr ? "تم حذف العنصر" : "Item removed");
+                                    } catch (e: any) {
+                                      toast.error(e.message || "Error removing item");
+                                    }
                                   }
-                                }
-                              }}
-                              className={`inline-flex items-center justify-center rounded-lg p-2 transition-colors ${isFrozen ? "text-muted-foreground/30 cursor-not-allowed" : "text-rose-500 hover:bg-rose-50 hover:text-rose-700"}`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Section>
+                                }}
+                                className={`inline-flex items-center justify-center rounded-lg p-2 transition-colors ${isFrozen ? "text-muted-foreground/30 cursor-not-allowed" : "text-rose-500 hover:bg-rose-50 hover:text-rose-700"}`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Section>
 
-          <Section
-            title={t("notes")}
-            icon={FileText}
-            action={
-              <button
-                onClick={handleDownloadNotesPdf}
-                disabled={leadNotes.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-md bg-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground transition hover:bg-accent hover:text-primary disabled:opacity-50"
-              >
-                <FileDown className="h-3.5 w-3.5" /> Download PDF
-              </button>
-            }
-          >
-            <div className="mb-3 flex gap-2">
+            <Section
+              title={t("notes")}
+              icon={FileText}
+              action={
+                <button
+                  onClick={handleDownloadNotesPdf}
+                  disabled={leadNotes.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground transition hover:bg-accent hover:text-primary disabled:opacity-50"
+                >
+                  <FileDown className="h-3.5 w-3.5" /> Download PDF
+                </button>
+              }
+            >
+              <div className="mb-3 flex gap-2">
+                <input
+                  value={noteText}
+                  disabled={isFrozen}
+                  onChange={(e) => setNoteText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleAddNote();
+                  }}
+                  placeholder="Add a quick note..."
+                  className="h-10 flex-1 rounded-lg border border-border bg-background px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+                <button
+                  disabled={isFrozen || savingNote || !noteText.trim()}
+                  onClick={handleAddNote}
+                  className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                >
+                  {savingNote ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Plus className="h-3.5 w-3.5" />
+                  )}{" "}
+                  {t("addNote")}
+                </button>
+              </div>
+              {!persistable && (
+                <p className="mb-2 rounded-md bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
+                  This lead isn't synced to the database yet, so notes can't be saved.
+                </p>
+              )}
+              {noteError && (
+                <div className="mb-2 flex items-start gap-1.5 rounded-md bg-rose-50 px-2 py-1.5 text-[11px] text-rose-700">
+                  <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" /> <span>{noteError}</span>
+                </div>
+              )}
+              <div className="space-y-2">
+                {notesQuery.isLoading && (
+                  <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading notes…
+                  </p>
+                )}
+                {notesQuery.isError && !notesQuery.isLoading && (
+                  <div className="flex items-start gap-1.5 rounded-md bg-rose-50 p-2 text-xs text-rose-700">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <div className="flex-1">
+                      <div className="font-semibold">Couldn't load notes</div>
+                      <div className="opacity-80">
+                        {(notesQuery.error as any)?.message ?? "Please try again."}
+                      </div>
+                    </div>
+                    <button onClick={() => notesQuery.refetch()} className="font-semibold underline">
+                      Retry
+                    </button>
+                  </div>
+                )}
+                {!notesQuery.isLoading && !notesQuery.isError && leadNotes.length === 0 && (
+                  <p className="text-sm text-muted-foreground">No notes yet.</p>
+                )}
+                {leadNotes.map((n) => (
+                  <div key={n.id} className="group rounded-lg border border-border bg-background p-3">
+                    <div className="text-sm text-foreground">{n.text_en || n.text_ar}</div>
+                    <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+                      <span>{fmtTime(n.created_at)}</span>
+                      <button
+                        onClick={() => handleDeleteNote(n.id)}
+                        disabled={isFrozen}
+                        className={`font-semibold opacity-0 hover:underline group-hover:opacity-100 ${isFrozen ? "text-muted-foreground/50 cursor-not-allowed" : "text-rose-600"}`}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Section>
+
+            <Section title={t("attachments")} icon={Paperclip}>
               <input
-                value={noteText}
-                disabled={isFrozen}
-                onChange={(e) => setNoteText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleAddNote();
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  handleUpload(file);
+                  e.target.value = "";
                 }}
-                placeholder="Add a quick note..."
-                className="h-10 flex-1 rounded-lg border border-border bg-background px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
               <button
-                disabled={isFrozen || savingNote || !noteText.trim()}
-                onClick={handleAddNote}
-                className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                disabled={isFrozen || uploading || !persistable}
+                onClick={() => fileInputRef.current?.click()}
+                className="mb-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border bg-background py-6 text-sm font-semibold text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-50"
               >
-                {savingNote ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                {uploading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <Plus className="h-3.5 w-3.5" />
+                  <Paperclip className="h-4 w-4" />
                 )}{" "}
-                {t("addNote")}
+                {uploading ? "Uploading…" : `${t("upload")} — saved to the cloud`}
               </button>
-            </div>
-            {!persistable && (
-              <p className="mb-2 rounded-md bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
-                This lead isn't synced to the database yet, so notes can't be saved.
+              <p className="mb-3 text-[11px] text-muted-foreground">
+                Allowed: {LEAD_ATTACHMENT_ALLOWED_EXT.join(", ").toUpperCase()} · Max 3 MB
               </p>
-            )}
-            {noteError && (
-              <div className="mb-2 flex items-start gap-1.5 rounded-md bg-rose-50 px-2 py-1.5 text-[11px] text-rose-700">
-                <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" /> <span>{noteError}</span>
-              </div>
-            )}
-            <div className="space-y-2">
-              {notesQuery.isLoading && (
-                <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading notes…
+              {!persistable && (
+                <p className="mb-2 rounded-md bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
+                  This lead isn't synced to the database yet, so files can't be uploaded.
                 </p>
               )}
-              {notesQuery.isError && !notesQuery.isLoading && (
-                <div className="flex items-start gap-1.5 rounded-md bg-rose-50 p-2 text-xs text-rose-700">
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <div className="flex-1">
-                    <div className="font-semibold">Couldn't load notes</div>
-                    <div className="opacity-80">
-                      {(notesQuery.error as any)?.message ?? "Please try again."}
-                    </div>
-                  </div>
-                  <button onClick={() => notesQuery.refetch()} className="font-semibold underline">
-                    Retry
-                  </button>
+              {uploadError && (
+                <div className="mb-2 flex items-start gap-1.5 rounded-md bg-rose-50 px-2 py-1.5 text-[11px] text-rose-700">
+                  <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" /> <span>{uploadError}</span>
                 </div>
               )}
-              {!notesQuery.isLoading && !notesQuery.isError && leadNotes.length === 0 && (
-                <p className="text-sm text-muted-foreground">No notes yet.</p>
-              )}
-              {leadNotes.map((n) => (
-                <div key={n.id} className="group rounded-lg border border-border bg-background p-3">
-                  <div className="text-sm text-foreground">{n.text_en || n.text_ar}</div>
-                  <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span>{fmtTime(n.created_at)}</span>
-                    <button
-                      onClick={() => handleDeleteNote(n.id)}
-                      disabled={isFrozen}
-                      className={`font-semibold opacity-0 hover:underline group-hover:opacity-100 ${isFrozen ? "text-muted-foreground/50 cursor-not-allowed" : "text-rose-600"}`}
-                    >
-                      Delete
+              <div className="space-y-2">
+                {filesQuery.isLoading && (
+                  <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading files…
+                  </p>
+                )}
+                {filesQuery.isError && !filesQuery.isLoading && (
+                  <div className="flex items-start gap-1.5 rounded-md bg-rose-50 p-2 text-xs text-rose-700">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <div className="flex-1">
+                      <div className="font-semibold">Couldn't load files</div>
+                      <div className="opacity-80">
+                        {(filesQuery.error as any)?.message ?? "Please try again."}
+                      </div>
+                    </div>
+                    <button onClick={() => filesQuery.refetch()} className="font-semibold underline">
+                      Retry
                     </button>
                   </div>
-                </div>
-              ))}
-            </div>
-          </Section>
-
-          <Section title={t("attachments")} icon={Paperclip}>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                handleUpload(file);
-                e.target.value = "";
-              }}
-            />
-            <button
-              disabled={isFrozen || uploading || !persistable}
-              onClick={() => fileInputRef.current?.click()}
-              className="mb-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border bg-background py-6 text-sm font-semibold text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-50"
-            >
-              {uploading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Paperclip className="h-4 w-4" />
-              )}{" "}
-              {uploading ? "Uploading…" : `${t("upload")} — saved to the cloud`}
-            </button>
-            <p className="mb-3 text-[11px] text-muted-foreground">
-              Allowed: {LEAD_ATTACHMENT_ALLOWED_EXT.join(", ").toUpperCase()} · Max 3 MB
-            </p>
-            {!persistable && (
-              <p className="mb-2 rounded-md bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
-                This lead isn't synced to the database yet, so files can't be uploaded.
-              </p>
-            )}
-            {uploadError && (
-              <div className="mb-2 flex items-start gap-1.5 rounded-md bg-rose-50 px-2 py-1.5 text-[11px] text-rose-700">
-                <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" /> <span>{uploadError}</span>
-              </div>
-            )}
-            <div className="space-y-2">
-              {filesQuery.isLoading && (
-                <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading files…
-                </p>
-              )}
-              {filesQuery.isError && !filesQuery.isLoading && (
-                <div className="flex items-start gap-1.5 rounded-md bg-rose-50 p-2 text-xs text-rose-700">
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <div className="flex-1">
-                    <div className="font-semibold">Couldn't load files</div>
-                    <div className="opacity-80">
-                      {(filesQuery.error as any)?.message ?? "Please try again."}
+                )}
+                {!filesQuery.isLoading && !filesQuery.isError && leadFiles.length === 0 && (
+                  <p className="text-sm text-muted-foreground">No files yet.</p>
+                )}
+                {leadFiles.map((f) => (
+                  <div
+                    key={f.id}
+                    className="group flex items-center gap-3 rounded-lg border border-border bg-background p-3"
+                  >
+                    <FileText className="h-4 w-4 text-primary" />
+                    <div className="min-w-0 flex-1">
+                      <button
+                        onClick={() => handleDownload(f.storage_path, f.name_en)}
+                        className="truncate block text-start text-sm font-semibold text-foreground hover:text-primary"
+                      >
+                        {f.name_en}
+                      </button>
+                      <div className="text-[11px] text-muted-foreground">
+                        {fmtBytes(f.size_bytes)} · {fmtTime(f.created_at)}
+                      </div>
                     </div>
-                  </div>
-                  <button onClick={() => filesQuery.refetch()} className="font-semibold underline">
-                    Retry
-                  </button>
-                </div>
-              )}
-              {!filesQuery.isLoading && !filesQuery.isError && leadFiles.length === 0 && (
-                <p className="text-sm text-muted-foreground">No files yet.</p>
-              )}
-              {leadFiles.map((f) => (
-                <div
-                  key={f.id}
-                  className="group flex items-center gap-3 rounded-lg border border-border bg-background p-3"
-                >
-                  <FileText className="h-4 w-4 text-primary" />
-                  <div className="min-w-0 flex-1">
                     <button
                       onClick={() => handleDownload(f.storage_path, f.name_en)}
-                      className="truncate block text-start text-sm font-semibold text-foreground hover:text-primary"
+                      title="Download"
+                      className="rounded p-1 text-muted-foreground opacity-0 hover:bg-accent hover:text-primary group-hover:opacity-100"
                     >
-                      {f.name_en}
+                      <Download className="h-4 w-4" />
                     </button>
-                    <div className="text-[11px] text-muted-foreground">
-                      {fmtBytes(f.size_bytes)} · {fmtTime(f.created_at)}
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => handleDownload(f.storage_path, f.name_en)}
-                    title="Download"
-                    className="rounded p-1 text-muted-foreground opacity-0 hover:bg-accent hover:text-primary group-hover:opacity-100"
-                  >
-                    <Download className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleDeleteFile(f.id, f.storage_path)}
-                    title="Delete"
-                    className="rounded p-1 text-rose-600 opacity-0 hover:bg-rose-50 group-hover:opacity-100"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </Section>
-        </div>
-
-        {/* Right: Info + Notes + Attachments */}
-        <div>
-          {/* Lead Info Card */}
-          <div className="mb-5 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)]">
-            <div className="mb-4 flex items-center gap-2">
-              <Target className="h-4 w-4 text-primary" />
-              <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
-                Lead Details
-              </h3>
-            </div>
-            <div className="space-y-0">
-              {/* Pipeline Status */}
-              <div className="flex items-start gap-3 py-2.5 border-b border-border">
-                <div className="flex items-center gap-1.5 w-32 shrink-0 text-[11px] font-bold uppercase tracking-wider text-muted-foreground pt-0.5">
-                  <Workflow className="h-3.5 w-3.5" />
-                  Stage
-                </div>
-                {panel === "presales" || isFinancePanel ? (
-                  <div className="flex-1 py-0.5">
-                    <StatusBadge
-                      status={lead.status}
-                      label={settings.stages.find((s) => s.key === lead.status)?.label ?? t(lead.status as any)}
-                    />
-                  </div>
-                ) : (
-                  <div className="flex-1 relative inline-flex">
-                    <select
-                      value={lead.status}
-                      disabled={isFrozen || changingStatus}
-                      onChange={(e) => {
-                        if (isFinancePanel) return;
-                        const next = e.target.value as any;
-                        if (next === lead.status) return;
-                        setTransitionPayload({
-                          lead,
-                          toStage: next,
-                          toLabel: settings.stages.find((s) => s.key === next)?.label ?? next,
-                          actor: user.name,
-                        });
-                      }}
-                      className="h-8 w-full appearance-none rounded-lg border bg-card pe-7 ps-3 text-xs font-semibold shadow-sm transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 hover:border-primary/50 disabled:opacity-60"
-                      style={{
-                        borderColor:
-                          (settings.stages.find((s) => s.key === lead.status)?.color ?? "#64748b") +
-                          "99",
-                        color: settings.stages.find((s) => s.key === lead.status)?.color ?? "inherit",
-                      }}
+                    <button
+                      onClick={() => handleDeleteFile(f.id, f.storage_path)}
+                      title="Delete"
+                      className="rounded p-1 text-rose-600 opacity-0 hover:bg-rose-50 group-hover:opacity-100"
                     >
-                      {settings.stages.map((s) => (
-                        <option key={s.key} value={s.key} style={{ color: s.color }}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="pointer-events-none absolute end-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
-                )}
+                ))}
               </div>
-              {panel === "presales" && (
-                <InfoRow label={lang === "ar" ? "الدراسة الفنية" : "Technical Study"} icon={ClipboardList}>
-                  {presalesCase ? (
-                    <button
-                      onClick={() => {
-                        router.navigate({
-                          to: "/presales/cases/$caseId",
-                          params: { caseId: presalesCase.id },
-                        } as any);
-                      }}
-                      className="font-mono text-xs font-bold text-primary hover:underline inline-flex items-center gap-1.5"
-                    >
-                      <span>{presalesCase.code || "PSC"}</span>
-                      <span className="text-[10px] text-muted-foreground font-sans uppercase">
-                        ({presalesCase.status})
-                      </span>
-                    </button>
-                  ) : (
-                    <button
-                      onClick={handleCreatePresalesCase}
-                      disabled={creatingCase}
-                      className="text-xs text-primary font-semibold hover:underline inline-flex items-center gap-1"
-                    >
-                      <Plus className="h-3 w-3" />
-                      <span>{lang === "ar" ? "إنشاء دراسة فنية" : "Create Study"}</span>
-                    </button>
-                  )}
-                </InfoRow>
-              )}
-              <InfoRow label="Account" icon={Building2}>
-                {relatedProject?.name || lead.company || "—"}
-              </InfoRow>
-              <InfoRow label="Contact Person" icon={User}>
-                {lead.contact || relatedProject?.contactName || "—"}
-              </InfoRow>
-              <InfoRow label="Owner" icon={User}>
-                {lead.owner || "—"}
-              </InfoRow>
-              <InfoRow label="Industry" icon={Building2}>
-                {lead.industry || "—"}
-              </InfoRow>
-              <InfoRow label="Email" icon={Mail}>
-                {(lead as any).email ? (
-                  <a
-                    href={`mailto:${(lead as any).email}`}
-                    className="text-primary hover:underline font-mono text-xs break-all"
-                  >
-                    {(lead as any).email}
-                  </a>
-                ) : (
-                  "—"
-                )}
-              </InfoRow>
-              <InfoRow label="Phone" icon={Phone}>
-                {displayPhone ? (
-                  <a
-                    href={`tel:${displayPhone}`}
-                    className="text-primary hover:underline font-mono text-xs"
-                  >
-                    {displayPhone}
-                  </a>
-                ) : (
-                  "—"
-                )}
-              </InfoRow>
-              <InfoRow label="Value" icon={DollarSign}>
-                <span className="font-mono font-bold text-primary">{fmtMoney(lead.value)}</span>
-                <span className="ml-2 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">
-                  {getLeadProbability(lead)}%
-                </span>
-              </InfoRow>
-              <InfoRow label="Expected Close" icon={CalendarCheck}>
-                {formatDate((lead as any).expectedCloseDate)}
-              </InfoRow>
-              <InfoRow label="Location" icon={MapPin}>
-                {[lead.city, leadDistricts[lead.id], (lead as any).street]
-                  .filter(Boolean)
-                  .join(", ") || "—"}
-              </InfoRow>
-              <InfoRow label="Created At" icon={Clock4}>
-                {(lead as any).createdAt ? new Date((lead as any).createdAt).toLocaleString() : "—"}
-              </InfoRow>
-              <InfoRow label="Last Updated" icon={HistoryIcon}>
-                {lead.updatedAt ? new Date(lead.updatedAt).toLocaleString() : "—"}
-              </InfoRow>
-              {(lead as any).description && (
-                <div className="mt-3 border-t border-border pt-3">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
-                    Description
-                  </div>
-                  <p className="text-sm text-foreground whitespace-pre-wrap">
-                    {(lead as any).description}
-                  </p>
-                </div>
-              )}
-            </div>
+            </Section>
           </div>
 
-          {/* Received Documents from client Card */}
-          <div className="mb-5 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)]">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FileCheck className="h-4 w-4 text-primary" />
+          {/* Right: Info + Notes + Attachments */}
+          <div>
+            {/* Lead Info Card */}
+            <div className="mb-5 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)]">
+              <div className="mb-4 flex items-center gap-2">
+                <Target className="h-4 w-4 text-primary" />
                 <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
-                  {lang === "ar" ? "المستندات المستلمة من العميل" : "Recieved Documents from client"}
+                  Lead Details
                 </h3>
               </div>
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-primary">
-                {(lead.receivedDocuments || []).length} / {RECEIVED_DOCUMENT_OPTIONS.length}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              {RECEIVED_DOCUMENT_OPTIONS.map((doc) => {
-                const currentDocs = lead.receivedDocuments || [];
-                const checked =
-                  currentDocs.includes(doc.id) || (doc.altId ? currentDocs.includes(doc.altId) : false);
-                return (
-                  <button
-                    key={doc.id}
-                    type="button"
-                    disabled={isFrozen}
-                    onClick={() => handleToggleDocument(doc.id, doc.altId)}
-                    className={`group relative flex items-center gap-2.5 rounded-xl border p-2.5 text-start transition-all ${checked
-                      ? "border-primary/40 bg-primary/10 text-primary shadow-xs"
-                      : "border-border/70 bg-card hover:border-border hover:bg-secondary/40 text-foreground"
-                      } ${isFrozen ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
-                  >
-                    <div
-                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${checked
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-muted-foreground/40 bg-background group-hover:border-muted-foreground"
-                        }`}
-                    >
-                      {checked && <Check className="h-3 w-3 stroke-[3]" />}
+              <div className="space-y-0">
+                {/* Pipeline Status */}
+                <div className="flex items-start gap-3 py-2.5 border-b border-border">
+                  <div className="flex items-center gap-1.5 w-32 shrink-0 text-[11px] font-bold uppercase tracking-wider text-muted-foreground pt-0.5">
+                    <Workflow className="h-3.5 w-3.5" />
+                    Stage
+                  </div>
+                  {panel === "presales" || isFinancePanel ? (
+                    <div className="flex-1 py-0.5">
+                      <StatusBadge
+                        status={lead.status}
+                        label={settings.stages.find((s) => s.key === lead.status)?.label ?? t(lead.status as any)}
+                      />
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="truncate block text-xs font-semibold">{doc.label}</span>
-                      {isAr && doc.labelAr && (
-                        <span className="block text-[10px] text-muted-foreground truncate">
-                          {doc.labelAr}
-                        </span>
-                      )}
+                  ) : (
+                    <div className="flex-1 relative inline-flex">
+                      <select
+                        value={lead.status}
+                        disabled={isFrozen || changingStatus}
+                        onChange={(e) => {
+                          if (isFinancePanel) return;
+                          const next = e.target.value as any;
+                          if (next === lead.status) return;
+                          setTransitionPayload({
+                            lead,
+                            toStage: next,
+                            toLabel: settings.stages.find((s) => s.key === next)?.label ?? next,
+                            actor: user.name,
+                          });
+                        }}
+                        className="h-8 w-full appearance-none rounded-lg border bg-card pe-7 ps-3 text-xs font-semibold shadow-sm transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 hover:border-primary/50 disabled:opacity-60"
+                        style={{
+                          borderColor:
+                            (settings.stages.find((s) => s.key === lead.status)?.color ?? "#64748b") +
+                            "99",
+                          color: settings.stages.find((s) => s.key === lead.status)?.color ?? "inherit",
+                        }}
+                      >
+                        {settings.stages.map((s) => (
+                          <option key={s.key} value={s.key} style={{ color: s.color }}>
+                            {s.label}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute end-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                     </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Other details field if "Other" is checked */}
-            {(lead.receivedDocuments || []).includes("Other") && (
-              <div className="mt-3 border-t border-border/70 pt-3">
-                <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  {lang === "ar" ? "تفاصيل مستندات أخرى" : "Other Documents Details"}
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    disabled={isFrozen}
-                    value={otherDocsText}
-                    onChange={(e) => setOtherDocsText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleSaveOtherDocs();
-                    }}
-                    onBlur={handleSaveOtherDocs}
-                    placeholder={lang === "ar" ? "حدد المستندات الأخرى..." : "Specify other documents..."}
-                    className="h-8 flex-1 rounded-lg border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                  />
-                  {otherDocsText !== (lead.receivedDocumentsOther || "") && (
-                    <button
-                      type="button"
-                      onClick={handleSaveOtherDocs}
-                      className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
-                    >
-                      {lang === "ar" ? "حفظ" : "Save"}
-                    </button>
                   )}
                 </div>
+                {panel === "presales" && (
+                  <InfoRow label={lang === "ar" ? "الدراسة الفنية" : "Technical Study"} icon={ClipboardList}>
+                    {presalesCase ? (
+                      <button
+                        onClick={() => {
+                          router.navigate({
+                            to: "/presales/cases/$caseId",
+                            params: { caseId: presalesCase.id },
+                          } as any);
+                        }}
+                        className="font-mono text-xs font-bold text-primary hover:underline inline-flex items-center gap-1.5"
+                      >
+                        <span>{presalesCase.code || "PSC"}</span>
+                        <span className="text-[10px] text-muted-foreground font-sans uppercase">
+                          ({presalesCase.status})
+                        </span>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={handleCreatePresalesCase}
+                        disabled={creatingCase}
+                        className="text-xs text-primary font-semibold hover:underline inline-flex items-center gap-1"
+                      >
+                        <Plus className="h-3 w-3" />
+                        <span>{lang === "ar" ? "إنشاء دراسة فنية" : "Create Study"}</span>
+                      </button>
+                    )}
+                  </InfoRow>
+                )}
+                <InfoRow label="Account" icon={Building2}>
+                  {relatedProject?.name || lead.company || "—"}
+                </InfoRow>
+                <InfoRow label="Contact Person" icon={User}>
+                  {lead.contact || relatedProject?.contactName || "—"}
+                </InfoRow>
+                <InfoRow label="Owner" icon={User}>
+                  {lead.owner || "—"}
+                </InfoRow>
+                <InfoRow label="Industry" icon={Building2}>
+                  {lead.industry || "—"}
+                </InfoRow>
+                <InfoRow label="Email" icon={Mail}>
+                  {(lead as any).email ? (
+                    <a
+                      href={`mailto:${(lead as any).email}`}
+                      className="text-primary hover:underline font-mono text-xs break-all"
+                    >
+                      {(lead as any).email}
+                    </a>
+                  ) : (
+                    "—"
+                  )}
+                </InfoRow>
+                <InfoRow label="Phone" icon={Phone}>
+                  {displayPhone ? (
+                    <a
+                      href={`tel:${displayPhone}`}
+                      className="text-primary hover:underline font-mono text-xs"
+                    >
+                      {displayPhone}
+                    </a>
+                  ) : (
+                    "—"
+                  )}
+                </InfoRow>
+                <InfoRow label="Value" icon={DollarSign}>
+                  <span className="font-mono font-bold text-primary">{fmtMoney(lead.value)}</span>
+                  <span className="ml-2 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">
+                    {getLeadProbability(lead)}%
+                  </span>
+                </InfoRow>
+                <InfoRow label="Expected Close" icon={CalendarCheck}>
+                  {formatDate((lead as any).expectedCloseDate)}
+                </InfoRow>
+                <InfoRow label="Location" icon={MapPin}>
+                  {[lead.city, leadDistricts[lead.id], (lead as any).street]
+                    .filter(Boolean)
+                    .join(", ") || "—"}
+                </InfoRow>
+                <InfoRow label="Created At" icon={Clock4}>
+                  {(lead as any).createdAt ? new Date((lead as any).createdAt).toLocaleString() : "—"}
+                </InfoRow>
+                <InfoRow label="Last Updated" icon={HistoryIcon}>
+                  {lead.updatedAt ? new Date(lead.updatedAt).toLocaleString() : "—"}
+                </InfoRow>
+                {(lead as any).description && (
+                  <div className="mt-3 border-t border-border pt-3">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                      Description
+                    </div>
+                    <p className="text-sm text-foreground whitespace-pre-wrap">
+                      {(lead as any).description}
+                    </p>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
+
+            {/* Received Documents from client Card */}
+            <div className="mb-5 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)]">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <FileCheck className="h-4 w-4 text-primary" />
+                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
+                    {lang === "ar" ? "المستندات المستلمة من العميل" : "Recieved Documents from client"}
+                  </h3>
+                </div>
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-primary">
+                  {(lead.receivedDocuments || []).length} / {RECEIVED_DOCUMENT_OPTIONS.length}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                {RECEIVED_DOCUMENT_OPTIONS.map((doc) => {
+                  const currentDocs = lead.receivedDocuments || [];
+                  const checked =
+                    currentDocs.includes(doc.id) || (doc.altId ? currentDocs.includes(doc.altId) : false);
+                  return (
+                    <button
+                      key={doc.id}
+                      type="button"
+                      disabled={isFrozen}
+                      onClick={() => handleToggleDocument(doc.id, doc.altId)}
+                      className={`group relative flex items-center gap-2.5 rounded-xl border p-2.5 text-start transition-all ${checked
+                        ? "border-primary/40 bg-primary/10 text-primary shadow-xs"
+                        : "border-border/70 bg-card hover:border-border hover:bg-secondary/40 text-foreground"
+                        } ${isFrozen ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                    >
+                      <div
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${checked
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-muted-foreground/40 bg-background group-hover:border-muted-foreground"
+                          }`}
+                      >
+                        {checked && <Check className="h-3 w-3 stroke-[3]" />}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="truncate block text-xs font-semibold">{doc.label}</span>
+                        {isAr && doc.labelAr && (
+                          <span className="block text-[10px] text-muted-foreground truncate">
+                            {doc.labelAr}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Other details field if "Other" is checked */}
+              {(lead.receivedDocuments || []).includes("Other") && (
+                <div className="mt-3 border-t border-border/70 pt-3">
+                  <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    {lang === "ar" ? "تفاصيل مستندات أخرى" : "Other Documents Details"}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      disabled={isFrozen}
+                      value={otherDocsText}
+                      onChange={(e) => setOtherDocsText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleSaveOtherDocs();
+                      }}
+                      onBlur={handleSaveOtherDocs}
+                      placeholder={lang === "ar" ? "حدد المستندات الأخرى..." : "Specify other documents..."}
+                      className="h-8 flex-1 rounded-lg border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                    {otherDocsText !== (lead.receivedDocumentsOther || "") && (
+                      <button
+                        type="button"
+                        onClick={handleSaveOtherDocs}
+                        className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
+                      >
+                        {lang === "ar" ? "حفظ" : "Save"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
-      </div>
       )}
       <StageTransitionDialog
         open={!!transitionPayload}

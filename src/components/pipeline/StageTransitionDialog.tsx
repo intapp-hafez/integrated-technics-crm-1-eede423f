@@ -165,11 +165,10 @@ function fieldsFor(stage: string): FieldDef[] {
 }
 
 export function StageTransitionDialog({ open, payload, onClose }: Props) {
-  const { isAdmin } = useRole();
-  const { user: authUser, profile } = useAuth();
+  const { user: authUser, profile, hasFullAdminAccess } = useAuth();
   const { leadCatalogItems, catalogItems, settings } = useStoreState();
   const canApproveLeads = canUserApproveLeads(
-    isAdmin,
+    hasFullAdminAccess,
     authUser?.id,
     profile?.id,
     settings?.leadApprovalConfig?.authorizedAdminIds,

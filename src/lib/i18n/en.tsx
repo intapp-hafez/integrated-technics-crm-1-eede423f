@@ -27,6 +27,7 @@ export const en = {
   history: "History",
   settings: "Settings",
   securityCenter: "Security Center",
+  userPermissions: "User Permissions",
   userRoles: "User Roles",
   myLeads: "My Leads",
   ourLeads: "Our Leads",

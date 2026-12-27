@@ -36,6 +36,8 @@ import {
   ChevronRight,
   Pencil,
   ArrowRight,
+  Lock,
+  Crown,
 } from "lucide-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -67,6 +69,7 @@ import {
 import { DepartmentsTab, PositionsTab } from "@/components/admin/settings/OrgTabs";
 import { ActivitiesMonitoringTab } from "@/components/admin/settings/ActivitiesMonitoringTab";
 import { BackupRestoreTab } from "@/components/admin/settings/BackupRestoreTab";
+import { UserPermissionsPanel } from "@/components/admin/settings/UserPermissionsPanel";
 import { ApprovalConfigTab } from "@/components/admin/settings/ApprovalConfigTab";
 import { Activity, Database, UserCheck } from "lucide-react";
 
@@ -219,6 +222,19 @@ function SettingsPage() {
                   <PermissionsMatrix />
                 </div>
               </section>
+              <div className="border-t border-border pt-8">
+                <section>
+                  <Header
+                    title={lang === "ar" ? "صلاحيات مخصصة لكل مستخدم (Admin)" : "User Permissions (Per-User Override)"}
+                    hint={
+                      lang === "ar"
+                        ? "خصّص صلاحيات الإنشاء والقراءة والتعديل والحذف لكل حساب يحمل دور Admin (مثلاً: Admin للقراءة فقط)."
+                        : "Customize Create / Read / Update / Delete per admin or user (e.g. set an Admin to Read-Only)."
+                    }
+                  />
+                  <UserPermissionsPanel />
+                </section>
+              </div>
               <div className="border-t border-border pt-8">
                 <section>
                   <Header
@@ -473,7 +489,7 @@ function UsersEditor() {
 
   const tabCounts = {
     all: users.filter((u) => u.active !== false).length,
-    admin: users.filter((u) => u.role === "admin" && u.active !== false).length,
+    admin: users.filter((u) => (u.role === "admin" || u.role === "superadmin") && u.active !== false).length,
     manager: users.filter((u) => u.role === "manager" && u.active !== false).length,
     employee: users.filter((u) => u.role === "employee" && u.active !== false).length,
     presales: users.filter((u) => u.role === "presales" && u.active !== false).length,
@@ -484,7 +500,7 @@ function UsersEditor() {
     .filter((u) => {
       if (activeTab === "deactivated") return u.active === false;
       if (u.active === false) return false;
-      if (activeTab === "admin") return u.role === "admin";
+      if (activeTab === "admin") return u.role === "admin" || u.role === "superadmin";
       if (activeTab === "manager") return u.role === "manager";
       if (activeTab === "employee") return u.role === "employee";
       if (activeTab === "presales") return u.role === "presales";
@@ -1409,66 +1425,254 @@ function UserRow({ user }: { user: AppUser }) {
 
 function PermissionsMatrix() {
   const { settings } = useStoreState();
+  const { lang } = useI18n();
+  const isAr = lang === "ar";
+  const [selectedRole, setSelectedRole] = useState<UserRoleKey>("superadmin");
   const CRUD: CrudOp[] = ["create", "read", "update", "delete"];
+
+  const roleMeta: Record<
+    UserRoleKey,
+    { label: string; labelAr: string; badge: string; desc: string; descAr: string }
+  > = {
+    superadmin: {
+      label: "Superadmin",
+      labelAr: "المدير الأعلى (Superadmin)",
+      badge: "bg-violet-500/15 text-violet-700 dark:text-violet-300 ring-violet-500/30",
+      desc: "Full unrestricted system access including Settings & Security Center.",
+      descAr: "صلاحية كاملة غير مقيدة تشمل الإعدادات ومركز الأمان.",
+    },
+    admin: {
+      label: "Admin",
+      labelAr: "مدير",
+      badge: "bg-primary/15 text-primary ring-primary/30",
+      desc: "Full operational access across CRM modules. Settings & Security Center are locked to Superadmin.",
+      descAr: "صلاحية تشغيلية كاملة. صفحات الإعدادات والأمان مقصورة على Superadmin.",
+    },
+    manager: {
+      label: "Manager",
+      labelAr: "مدير فريق",
+      badge: "bg-sky-500/15 text-sky-700 dark:text-sky-300 ring-sky-500/30",
+      desc: "Team oversight, approvals, pipeline, and reporting.",
+      descAr: "إدارة الفريق والاعتمادات وخط المبيعات والتقارير.",
+    },
+    presales: {
+      label: "Presales",
+      labelAr: "ما قبل البيع",
+      badge: "bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-amber-500/30",
+      desc: "Technical offers, quotations, and assigned cases.",
+      descAr: "العروض الفنية والتسعير والحالات المسندة.",
+    },
+    hr: {
+      label: "HR",
+      labelAr: "الموارد البشرية",
+      badge: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 ring-emerald-500/30",
+      desc: "Employees, attendance, and HR operations.",
+      descAr: "الموظفون والحضور والانصراف وعمليات الموارد البشرية.",
+    },
+    finance: {
+      label: "Finance",
+      labelAr: "المالية",
+      badge: "bg-teal-500/15 text-teal-700 dark:text-teal-300 ring-teal-500/30",
+      desc: "Quotations, projects, and financial pipeline.",
+      descAr: "عروض الأسعار والمشاريع والتدفق المالي.",
+    },
+    employee: {
+      label: "Employee",
+      labelAr: "موظف",
+      badge: "bg-slate-500/15 text-slate-700 dark:text-slate-300 ring-slate-500/30",
+      desc: "Own leads, activities, projects, and profile.",
+      descAr: "الفرص والأنشطة والمشاريع الخاصة بالموظف.",
+    },
+  };
+
+  const opStyles: Record<CrudOp, { active: string; label: string; labelAr: string }> = {
+    create: {
+      active: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/40",
+      label: "Create",
+      labelAr: "إنشاء",
+    },
+    read: {
+      active: "bg-sky-500/15 text-sky-700 dark:text-sky-300 ring-1 ring-sky-500/40",
+      label: "Read",
+      labelAr: "قراءة",
+    },
+    update: {
+      active: "bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/40",
+      label: "Update",
+      labelAr: "تعديل",
+    },
+    delete: {
+      active: "bg-rose-500/15 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500/40",
+      label: "Delete",
+      labelAr: "حذف",
+    },
+  };
+
+  const activeMeta = roleMeta[selectedRole];
+  const isRoleLocked = selectedRole === "superadmin";
+
   return (
     <div className="space-y-4">
-      {USER_ROLES.map((role) => (
-        <div key={role} className="rounded-xl border border-border bg-background p-4">
-          <div className="mb-3 font-display text-sm font-bold capitalize text-foreground">
-            {role}
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-muted-foreground">
-                <tr>
-                  <th className="px-2 py-1 text-start font-semibold">Page</th>
-                  {CRUD.map((op) => (
-                    <th key={op} className="px-2 py-1 text-center font-semibold capitalize">
-                      {op}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {APP_PAGES.map((page) => {
-                  const ops = settings.permissions[role]?.crud[page] ?? [];
-                  return (
-                    <tr key={page} className="border-t border-border">
-                      <td className="px-2 py-1.5 font-semibold capitalize text-foreground">
-                        {page}
-                      </td>
-                      {CRUD.map((op) => {
-                        const checked = ops.includes(op);
-                        return (
-                          <td key={op} className="px-2 py-1.5 text-center">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              disabled={role === "admin"}
-                              onChange={(e) => {
-                                const next = e.target.checked
-                                  ? Array.from(new Set([...ops, op]))
-                                  : ops.filter((x) => x !== op);
-                                actions.setRolePermission(
-                                  role as UserRoleKey,
-                                  page as AppPage,
-                                  next,
-                                );
-                              }}
-                              className="h-4 w-4 cursor-pointer accent-primary"
-                            />
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+      {/* Role selector pills */}
+      <div className="flex flex-wrap gap-2">
+        {USER_ROLES.map((role) => {
+          const meta = roleMeta[role];
+          const active = selectedRole === role;
+          const enabledCount =
+            role === "superadmin"
+              ? APP_PAGES.length
+              : APP_PAGES.filter(
+                  (p) =>
+                    p !== "settings" &&
+                    p !== "security" &&
+                    (settings.permissions[role]?.crud[p]?.length ?? 0) > 0,
+                ).length;
+          return (
+            <button
+              key={role}
+              type="button"
+              onClick={() => setSelectedRole(role)}
+              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                active
+                  ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                  : "border-border bg-card text-foreground hover:bg-accent"
+              }`}
+            >
+              {role === "superadmin" ? (
+                <Crown className="h-3.5 w-3.5" />
+              ) : role === "admin" ? (
+                <ShieldCheck className="h-3.5 w-3.5" />
+              ) : null}
+              <span>{isAr ? meta.labelAr : meta.label}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                  active ? "bg-white/20 text-white" : "bg-secondary text-muted-foreground"
+                }`}
+              >
+                {enabledCount}/{APP_PAGES.length}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Selected Role Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/30 px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${activeMeta.badge}`}
+          >
+            {selectedRole === "superadmin" && <Crown className="h-3.5 w-3.5" />}
+            {isAr ? activeMeta.labelAr : activeMeta.label}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {isAr ? activeMeta.descAr : activeMeta.desc}
+          </span>
         </div>
-      ))}
-      <p className="text-xs text-muted-foreground">Admin role always has full access.</p>
+        {isRoleLocked && (
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-600 dark:text-violet-400">
+            <Lock className="h-3.5 w-3.5" />
+            {isAr ? "صلاحيات كاملة دائماً" : "Always Full Access"}
+          </span>
+        )}
+      </div>
+
+      {/* Permissions Matrix Table */}
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-soft)]">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-border bg-secondary/40 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <th className="px-4 py-3 text-start">{isAr ? "الصفحة" : "Page"}</th>
+                {CRUD.map((op) => (
+                  <th key={op} className="px-3 py-3 text-center">
+                    {isAr ? opStyles[op].labelAr : opStyles[op].label}
+                  </th>
+                ))}
+                <th className="px-4 py-3 text-end">{isAr ? "تحديد الكل" : "Quick"}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {APP_PAGES.map((page) => {
+                const isSuperadminOnlyPage = page === "settings" || page === "security";
+                const locked = isRoleLocked || isSuperadminOnlyPage;
+                const ops =
+                  selectedRole === "superadmin"
+                    ? CRUD
+                    : isSuperadminOnlyPage
+                      ? []
+                      : (settings.permissions[selectedRole]?.crud[page] ?? []);
+                const allChecked = CRUD.every((op) => ops.includes(op));
+                return (
+                  <tr key={page} className="transition-colors hover:bg-secondary/20">
+                    <td className="px-4 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold capitalize text-foreground">{page}</span>
+                        {isSuperadminOnlyPage && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/10 px-2 py-0.5 text-[10px] font-bold text-violet-700 dark:text-violet-300">
+                            <Lock className="h-2.5 w-2.5" />
+                            {isAr ? "Superadmin فقط" : "Superadmin Only"}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    {CRUD.map((op) => {
+                      const checked = ops.includes(op);
+                      return (
+                        <td key={op} className="px-3 py-2 text-center">
+                          <button
+                            type="button"
+                            disabled={locked}
+                            onClick={() => {
+                              const next = checked
+                                ? ops.filter((x) => x !== op)
+                                : Array.from(new Set([...ops, op]));
+                              actions.setRolePermission(
+                                selectedRole as UserRoleKey,
+                                page as AppPage,
+                                next,
+                              );
+                            }}
+                            className={`inline-flex h-7 w-16 items-center justify-center gap-1 rounded-lg text-[11px] font-semibold transition ${
+                              checked
+                                ? opStyles[op].active
+                                : "bg-secondary/50 text-muted-foreground/60 hover:bg-secondary"
+                            } ${locked ? "cursor-not-allowed opacity-70" : "cursor-pointer"}`}
+                          >
+                            {checked ? <Check className="h-3 w-3" /> : <X className="h-3 w-3 opacity-40" />}
+                          </button>
+                        </td>
+                      );
+                    })}
+                    <td className="px-4 py-2 text-end">
+                      <button
+                        type="button"
+                        disabled={locked}
+                        onClick={() => {
+                          actions.setRolePermission(
+                            selectedRole as UserRoleKey,
+                            page as AppPage,
+                            allChecked ? [] : [...CRUD],
+                          );
+                        }}
+                        className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                          locked
+                            ? "cursor-not-allowed text-muted-foreground/40"
+                            : allChecked
+                              ? "bg-secondary text-muted-foreground hover:bg-accent"
+                              : "bg-primary/10 text-primary hover:bg-primary/20"
+                        }`}
+                      >
+                        {allChecked ? (isAr ? "إلغاء" : "Clear") : isAr ? "الكل" : "All"}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 }
@@ -2619,8 +2823,8 @@ function SmtpEditor() {
 // ============== Send Email (queue + scheduling) ==============
 
 // ============== User Roles Editor (moved from /admin/users) ==============
-type AppRoleKey = "admin" | "manager" | "finance" | "presales" | "hr" | "employee";
-const ALL_APP_ROLES: AppRoleKey[] = ["admin", "manager", "finance", "presales", "hr", "employee"];
+type AppRoleKey = "superadmin" | "admin" | "manager" | "finance" | "presales" | "hr" | "employee";
+const ALL_APP_ROLES: AppRoleKey[] = ["superadmin", "admin", "manager", "finance", "presales", "hr", "employee"];
 
 interface AdminUserRow {
   user_id: string;
