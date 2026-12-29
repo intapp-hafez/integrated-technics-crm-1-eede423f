@@ -502,11 +502,10 @@ function ActivitiesPage() {
                   setPeriod(p.key);
                   setOwnerFilter("all");
                 }}
-                className={`group relative inline-flex items-center gap-2 rounded-t-xl border border-b-0 px-4 py-2.5 text-sm font-semibold transition ${
-                  active
-                    ? "border-border bg-card text-foreground shadow-[var(--shadow-soft)]"
-                    : "border-transparent bg-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground"
-                }`}
+                className={`group relative inline-flex items-center gap-2 rounded-t-xl border border-b-0 px-4 py-2.5 text-sm font-semibold transition ${active
+                  ? "border-border bg-card text-foreground shadow-[var(--shadow-soft)]"
+                  : "border-transparent bg-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground"
+                  }`}
               >
                 <TabIcon className={`h-4 w-4 ${active ? "text-primary" : ""}`} />
                 {periodLabelMap[p.key]}
@@ -523,62 +522,62 @@ function ActivitiesPage() {
         {/* KPI strip */}
         {period !== "advanced" && (
           <div className="grid grid-cols-2 gap-3 border-t border-border bg-card p-5 md:grid-cols-5">
-          <button
-            onClick={() => setStatusFilter("all")}
-            className={`text-start transition rounded-xl p-1 -m-1 ring-2 ${statusFilter === "all" ? "ring-primary/40" : "ring-transparent hover:ring-border"}`}
-          >
-            <Kpi
-              icon={ActivityIcon}
-              label={t("kpiTotal")}
-              value={String(kpis.total)}
-              tone="text-foreground"
-            />
-          </button>
-          <button
-            onClick={() => setStatusFilter(statusFilter === "done" ? "all" : "done")}
-            className={`text-start transition rounded-xl p-1 -m-1 ring-2 ${statusFilter === "done" ? "ring-emerald-400/50" : "ring-transparent hover:ring-border"}`}
-          >
-            <Kpi
-              icon={CheckCircle2}
-              label={t("kpiDone")}
-              value={String(kpis.done)}
-              tone="text-emerald-600"
-            />
-          </button>
-          <button
-            onClick={() => setStatusFilter(statusFilter === "in_progress" ? "all" : "in_progress")}
-            className={`text-start transition rounded-xl p-1 -m-1 ring-2 ${statusFilter === "in_progress" ? "ring-amber-400/50" : "ring-transparent hover:ring-border"}`}
-          >
-            <Kpi
-              icon={PlayCircle}
-              label={t("kpiInProgress")}
-              value={String(kpis.inprog)}
-              tone="text-amber-600"
-            />
-          </button>
-          <button
-            onClick={() => setStatusFilter(statusFilter === "pending" ? "all" : "pending")}
-            className={`text-start transition rounded-xl p-1 -m-1 ring-2 ${statusFilter === "pending" ? "ring-muted-foreground/30" : "ring-transparent hover:ring-border"}`}
-          >
-            <Kpi
-              icon={Circle}
-              label={t("kpiPending")}
-              value={String(kpis.pending)}
-              tone="text-muted-foreground"
-            />
-          </button>
-          <button
-            onClick={() => setStatusFilter("all")}
-            className="text-start transition rounded-xl p-1 -m-1 ring-2 ring-transparent hover:ring-border"
-          >
-            <Kpi
-              icon={TrendingUp}
-              label={t("kpiCompletion")}
-              value={`${kpis.completion}%`}
-              tone="text-primary"
-              sub={fmtH(kpis.mins)}
-            />
-          </button>
+            <button
+              onClick={() => setStatusFilter("all")}
+              className={`text-start transition rounded-xl p-1 -m-1 ring-2 ${statusFilter === "all" ? "ring-primary/40" : "ring-transparent hover:ring-border"}`}
+            >
+              <Kpi
+                icon={ActivityIcon}
+                label={t("kpiTotal")}
+                value={String(kpis.total)}
+                tone="text-foreground"
+              />
+            </button>
+            <button
+              onClick={() => setStatusFilter(statusFilter === "done" ? "all" : "done")}
+              className={`text-start transition rounded-xl p-1 -m-1 ring-2 ${statusFilter === "done" ? "ring-emerald-400/50" : "ring-transparent hover:ring-border"}`}
+            >
+              <Kpi
+                icon={CheckCircle2}
+                label={t("kpiDone")}
+                value={String(kpis.done)}
+                tone="text-emerald-600"
+              />
+            </button>
+            <button
+              onClick={() => setStatusFilter(statusFilter === "in_progress" ? "all" : "in_progress")}
+              className={`text-start transition rounded-xl p-1 -m-1 ring-2 ${statusFilter === "in_progress" ? "ring-amber-400/50" : "ring-transparent hover:ring-border"}`}
+            >
+              <Kpi
+                icon={PlayCircle}
+                label={t("kpiInProgress")}
+                value={String(kpis.inprog)}
+                tone="text-amber-600"
+              />
+            </button>
+            <button
+              onClick={() => setStatusFilter(statusFilter === "pending" ? "all" : "pending")}
+              className={`text-start transition rounded-xl p-1 -m-1 ring-2 ${statusFilter === "pending" ? "ring-muted-foreground/30" : "ring-transparent hover:ring-border"}`}
+            >
+              <Kpi
+                icon={Circle}
+                label={t("kpiPending")}
+                value={String(kpis.pending)}
+                tone="text-muted-foreground"
+              />
+            </button>
+            <button
+              onClick={() => setStatusFilter("all")}
+              className="text-start transition rounded-xl p-1 -m-1 ring-2 ring-transparent hover:ring-border"
+            >
+              <Kpi
+                icon={TrendingUp}
+                label={t("kpiCompletion")}
+                value={`${kpis.completion}%`}
+                tone="text-primary"
+                sub={fmtH(kpis.mins)}
+              />
+            </button>
           </div>
         )}
       </div>
@@ -592,595 +591,593 @@ function ActivitiesPage() {
       ) : (
         <>
           {/* Employee performance strip */}
-      <div className="mb-6">
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Flame className="h-4 w-4 text-primary" />
-            <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
-              {t("employeePulse")} · {activePeriodLabel}
-            </h3>
-          </div>
-          {ownerFilter !== "all" && (
-            <button
-              onClick={() => setOwnerFilter("all")}
-              className="text-xs font-semibold text-primary hover:underline"
-            >
-              {t("clearFilter")} ({ownerFilter})
-            </button>
-          )}
-        </div>
-        {empSummary.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
-            {t("noActivityPeriod")}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {empSummary.map((e) => {
-              const completion = e.total ? Math.round((e.done / e.total) * 100) : 0;
-              const isActive = ownerFilter === e.name;
-              const topType = Object.entries(e.types).sort((a, b) => b[1] - a[1])[0]?.[0];
-              const TopIcon = topType ? (ICONS[topType] ?? ActivityIcon) : ActivityIcon;
-              return (
+          <div className="mb-6">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Flame className="h-4 w-4 text-primary" />
+                <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
+                  {t("employeePulse")} · {activePeriodLabel}
+                </h3>
+              </div>
+              {ownerFilter !== "all" && (
                 <button
-                  key={e.name}
-                  onClick={() => setOwnerFilter(isActive ? "all" : e.name)}
-                  className={`group text-start rounded-2xl border bg-card p-4 shadow-[var(--shadow-soft)] transition hover:-translate-y-0.5 hover:border-primary hover:shadow-lg ${
-                    isActive ? "border-primary ring-2 ring-primary/30" : "border-border"
-                  }`}
+                  onClick={() => setOwnerFilter("all")}
+                  className="text-xs font-semibold text-primary hover:underline"
                 >
-                  <div className="flex items-center gap-3">
-                    {e.photo ? (
-                      <img
-                        src={e.photo}
-                        alt={`${e.name} avatar`}
-                        className="h-12 w-12 rounded-full object-cover ring-2 ring-primary/20"
-                      />
-                    ) : (
-                      <div
-                        role="img"
-                        aria-label={`${e.name} avatar`}
-                        className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground"
-                      >
-                        {e.initials}
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold text-foreground">{e.name}</div>
-                      <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                        <TopIcon className="h-3 w-3" />
-                        <span>
-                          {topType ?? "—"} · {e.total}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="text-end">
-                      <div
-                        className={`font-mono text-xl font-extrabold ${completion >= 75 ? "text-emerald-600" : completion >= 40 ? "text-amber-600" : "text-rose-600"}`}
-                      >
-                        {completion}%
-                      </div>
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                        {t("kpiDone")}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-secondary">
-                    <div
-                      className={`h-full rounded-full ${completion >= 75 ? "bg-gradient-to-r from-emerald-400 to-emerald-600" : completion >= 40 ? "bg-gradient-to-r from-amber-400 to-orange-500" : "bg-gradient-to-r from-rose-400 to-rose-600"}`}
-                      style={{ width: `${completion}%` }}
-                    />
-                  </div>
-
-                  <div className="mt-3 grid grid-cols-4 gap-1.5 text-center">
-                    <Mini
-                      label={t("kpiDone")}
-                      value={e.done}
-                      tone="bg-emerald-50 text-emerald-700 ring-emerald-200"
-                    />
-                    <Mini
-                      label={t("inProgress")}
-                      value={e.inprog}
-                      tone="bg-amber-50 text-amber-700 ring-amber-200"
-                    />
-                    <Mini
-                      label={t("kpiPending")}
-                      value={e.pending}
-                      tone="bg-secondary text-muted-foreground ring-border"
-                    />
-                    <Mini
-                      label={t("time")}
-                      value={fmtH(e.mins)}
-                      tone="bg-primary/10 text-primary ring-primary/20"
-                    />
-                  </div>
+                  {t("clearFilter")} ({ownerFilter})
                 </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Filters */}
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-0.5">
-          <button
-            onClick={() => setView("table")}
-            aria-label="Table view"
-            className={`flex h-8 w-8 items-center justify-center rounded-md transition ${view === "table" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"}`}
-          >
-            <LayoutList className="h-4 w-4" />
-          </button>
-          <button
-            onClick={() => setView("cards")}
-            aria-label="Cards view"
-            className={`flex h-8 w-8 items-center justify-center rounded-md transition ${view === "cards" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"}`}
-          >
-            <Grid3X3 className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {(["all", "Call", "Email", "Meeting", "Site Visit", "Follow-up"] as const).map((tp) => (
-            <button
-              key={tp}
-              onClick={() => setFilter(tp as any)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                filter === tp
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-card text-foreground ring-1 ring-border hover:bg-accent"
-              }`}
-            >
-              {tp === "all" ? t("all") : ACT_I18N[tp] ? t(ACT_I18N[tp]) : tp}
-            </button>
-          ))}
-          {(() => {
-            const primary = ["Call", "Email", "Meeting", "Site Visit", "Follow-up"];
-            const moreTypes = settings.activityTypes.filter((t) => !primary.includes(t));
-            const isMore = moreTypes.includes(filter as string);
-            return moreTypes.length > 0 ? (
-              <select
-                value={isMore ? (filter as string) : ""}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  if (v) setFilter(v as any);
-                }}
-                className={`h-8 rounded-full px-3 text-xs font-semibold focus:outline-none ${isMore ? "bg-primary text-primary-foreground" : "bg-card text-foreground ring-1 ring-border"}`}
-              >
-                <option value="">{t("more")}</option>
-                {moreTypes.map((tp) => (
-                  <option key={tp} value={tp}>
-                    {ACT_I18N[tp] ? t(ACT_I18N[tp]) : tp}
-                  </option>
-                ))}
-              </select>
-            ) : null;
-          })()}
-        </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as any)}
-          className="h-9 rounded-lg border border-border bg-card px-2 text-sm focus:border-primary focus:outline-none"
-        >
-          <option value="all">
-            {t("all")} — {t("status")}
-          </option>
-          <option value="pending">{t("pending")}</option>
-          <option value="in_progress">{t("inProgress")}</option>
-          <option value="done">{t("done")}</option>
-          <option value="cancelled">{t("cancelled")}</option>
-          <option value="delayed">{t("delayed")}</option>
-        </select>
-        <div className="ms-auto inline-flex items-center gap-1.5">
-          <button
-            onClick={handleExportToExcel}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[11px] font-semibold text-foreground hover:bg-accent"
-          >
-            <Download className="h-3.5 w-3.5" />
-            {isAr ? "تصدير" : "Export"}
-          </button>
-          <div className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-secondary/60 px-3 text-[11px] font-semibold text-muted-foreground">
-            <Target className="h-3.5 w-3.5" /> {list.length} {t("matches")}
-          </div>
-        </div>
-      </div>
-
-      {view === "table" ? (
-        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-soft)]">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[40px]"></TableHead>
-                  <TableHead>{t("title")}</TableHead>
-                  <TableHead>{t("owner")}</TableHead>
-                  <TableHead>{t("date")}</TableHead>
-                  <TableHead>{t("time")}</TableHead>
-                  <TableHead>{t("leads")}</TableHead>
-                  <TableHead>{t("status")}</TableHead>
-                  <TableHead>{t("pending_approval")}</TableHead>
-                  <TableHead className="text-right">{t("action")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {paginated.map((a) => {
-                  const Icon = ICONS[a.type] ?? Circle;
-                  const SIcon = STATUS_ICON[a.status];
-                  const lead = leads.find((l) => l.id === a.leadId);
-                  const hasOwner = a.owner && a.owner !== "Unassigned";
-                  const displayName = hasOwner ? a.owner : (a.createdByName ?? "Unassigned");
-                  const displayPhoto = getOwnerPhoto(displayName, a.createdByPhoto);
+              )}
+            </div>
+            {empSummary.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
+                {t("noActivityPeriod")}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {empSummary.map((e) => {
+                  const completion = e.total ? Math.round((e.done / e.total) * 100) : 0;
+                  const isActive = ownerFilter === e.name;
+                  const topType = Object.entries(e.types).sort((a, b) => b[1] - a[1])[0]?.[0];
+                  const TopIcon = topType ? (ICONS[topType] ?? ActivityIcon) : ActivityIcon;
                   return (
-                    <TableRow
-                      key={a.id}
-                      onClick={() =>
-                        navigate({
-                          to: "/admin/activities/$activityId",
-                          params: { activityId: a.id },
-                        })
-                      }
-                      className="cursor-pointer"
+                    <button
+                      key={e.name}
+                      onClick={() => setOwnerFilter(isActive ? "all" : e.name)}
+                      className={`group text-start rounded-2xl border bg-card p-4 shadow-[var(--shadow-soft)] transition hover:-translate-y-0.5 hover:border-primary hover:shadow-lg ${isActive ? "border-primary ring-2 ring-primary/30" : "border-border"
+                        }`}
                     >
-                      <TableCell>
-                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                          <Icon className="h-3.5 w-3.5" />
+                      <div className="flex items-center gap-3">
+                        {e.photo ? (
+                          <img
+                            src={e.photo}
+                            alt={`${e.name} avatar`}
+                            className="h-12 w-12 rounded-full object-cover ring-2 ring-primary/20"
+                          />
+                        ) : (
+                          <div
+                            role="img"
+                            aria-label={`${e.name} avatar`}
+                            className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground"
+                          >
+                            {e.initials}
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate font-semibold text-foreground">{e.name}</div>
+                          <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                            <TopIcon className="h-3 w-3" />
+                            <span>
+                              {topType ?? "—"} · {e.total}
+                            </span>
+                          </div>
                         </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="font-semibold text-foreground">{a.title}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {ACT_I18N[a.type] ? t(ACT_I18N[a.type]) : a.type}
+                        <div className="text-end">
+                          <div
+                            className={`font-mono text-xl font-extrabold ${completion >= 75 ? "text-emerald-600" : completion >= 40 ? "text-amber-600" : "text-rose-600"}`}
+                          >
+                            {completion}%
+                          </div>
+                          <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                            {t("kpiDone")}
+                          </div>
                         </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          {displayPhoto ? (
-                            <img
-                              src={displayPhoto}
-                              alt=""
-                              className="h-5 w-5 rounded-full object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-5 w-5 items-center justify-center rounded-full bg-secondary text-[8px] font-bold text-foreground">
-                              {displayName
-                                .split(" ")
-                                .map((w) => w[0])
-                                .join("")
-                                .slice(0, 2)}
-                            </div>
-                          )}
-                          <span className="text-sm text-muted-foreground">{displayName}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {formatDate(a.dueDate)}
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{a.time}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {lead?.company ?? a.projectId ?? "—"}
-                      </TableCell>
-                      <TableCell>
+                      </div>
+
+                      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-secondary">
                         <div
-                          className={`flex items-center gap-1.5 text-xs font-semibold ${STATUS_TONE[a.status]}`}
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <SIcon className="h-3.5 w-3.5" />
-                          <select
-                            value={a.status}
-                            onChange={(e) =>
-                              actions.setActivityStatus(a.id, e.target.value as ActivityStatus)
-                            }
-                            className={`bg-transparent text-xs font-semibold capitalize focus:outline-none cursor-pointer ${STATUS_TONE[a.status]}`}
-                          >
-                            <option value="pending">{t("actPostponed")}</option>
-                            <option value="in_progress">{t("inProgress")}</option>
-                            <option value="done">{t("actAttended")}</option>
-                            <option value="cancelled">{t("actNotAttended")}</option>
-                            <option value="delayed">{t("actDelayed")}</option>
-                          </select>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {a.approvalStatus === "pending" && (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700">
-                            {t("approvalPending")}
-                          </span>
-                        )}
-                        {a.approvalStatus === "approved" && (
-                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-                            {t("approvalApproved")}
-                          </span>
-                        )}
-                        {a.approvalStatus === "rejected" && (
-                          <span
-                            className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-700"
-                            title={a.rejectionReason}
-                          >
-                            {t("approvalRejected")}
-                          </span>
-                        )}
-                        {!a.approvalStatus && (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setEditingActivity(a)}
-                            className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-[11px] font-semibold text-foreground hover:border-primary hover:bg-primary/5 hover:text-primary transition"
-                            title={isAr ? "تعديل النشاط" : "Edit Activity"}
-                          >
-                            <Pencil className="h-3 w-3 text-primary" />
-                            <span>{isAr ? "تعديل" : "Edit"}</span>
-                          </button>
-                          {a.approvalStatus === "pending" && canApprove && (
-                            <>
-                              <button
-                                onClick={() => {
-                                  actions.approveActivity(a.id);
-                                  toast.success(t("approvalApproved"));
-                                }}
-                                className="rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
-                              >
-                                {t("approveActivity")}
-                              </button>
-                              <button
-                                onClick={() => setRejectFor({ id: a.id, title: a.title })}
-                                className="rounded-md bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-rose-700"
-                              >
-                                {t("rejectActivity")}
-                              </button>
-                            </>
-                          )}
-                          {a.status !== "done" && (
-                            <button
-                              onClick={() => setReminderFor(a.id)}
-                              className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary ring-1 ring-primary/20 hover:bg-primary/20"
-                            >
-                              <Bell className="h-3 w-3" /> {t("remind")}
-                            </button>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
+                          className={`h-full rounded-full ${completion >= 75 ? "bg-gradient-to-r from-emerald-400 to-emerald-600" : completion >= 40 ? "bg-gradient-to-r from-amber-400 to-orange-500" : "bg-gradient-to-r from-rose-400 to-rose-600"}`}
+                          style={{ width: `${completion}%` }}
+                        />
+                      </div>
+
+                      <div className="mt-3 grid grid-cols-4 gap-1.5 text-center">
+                        <Mini
+                          label={t("kpiDone")}
+                          value={e.done}
+                          tone="bg-emerald-50 text-emerald-700 ring-emerald-200"
+                        />
+                        <Mini
+                          label={t("inProgress")}
+                          value={e.inprog}
+                          tone="bg-amber-50 text-amber-700 ring-amber-200"
+                        />
+                        <Mini
+                          label={t("kpiPending")}
+                          value={e.pending}
+                          tone="bg-secondary text-muted-foreground ring-border"
+                        />
+                        <Mini
+                          label={t("time")}
+                          value={fmtH(e.mins)}
+                          tone="bg-primary/10 text-primary ring-primary/20"
+                        />
+                      </div>
+                    </button>
                   );
                 })}
-                {list.length === 0 && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={9}
-                      className="py-8 text-center text-sm text-muted-foreground"
-                    >
-                      {t("noActivitiesFilters")}
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
+              </div>
+            )}
           </div>
-          {totalPages > 1 && (
-            <div className="border-t border-border p-4">
-              <div className="flex items-center justify-between">
-                <div className="text-xs text-muted-foreground">
-                  Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, list.length)} of{" "}
-                  {list.length} entries
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page === 1}
-                    className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-semibold hover:bg-accent disabled:opacity-50"
+
+          {/* Filters */}
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-0.5">
+              <button
+                onClick={() => setView("table")}
+                aria-label="Table view"
+                className={`flex h-8 w-8 items-center justify-center rounded-md transition ${view === "table" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"}`}
+              >
+                <LayoutList className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => setView("cards")}
+                aria-label="Cards view"
+                className={`flex h-8 w-8 items-center justify-center rounded-md transition ${view === "cards" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"}`}
+              >
+                <Grid3X3 className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(["all", "Call", "Email", "Meeting", "Site Visit", "Follow-up"] as const).map((tp) => (
+                <button
+                  key={tp}
+                  onClick={() => setFilter(tp as any)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${filter === tp
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-card text-foreground ring-1 ring-border hover:bg-accent"
+                    }`}
+                >
+                  {tp === "all" ? t("all") : ACT_I18N[tp] ? t(ACT_I18N[tp]) : tp}
+                </button>
+              ))}
+              {(() => {
+                const primary = ["Call", "Email", "Meeting", "Site Visit", "Follow-up"];
+                const moreTypes = settings.activityTypes.filter((t) => !primary.includes(t));
+                const isMore = moreTypes.includes(filter as string);
+                return moreTypes.length > 0 ? (
+                  <select
+                    value={isMore ? (filter as string) : ""}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (v) setFilter(v as any);
+                    }}
+                    className={`h-8 rounded-full px-3 text-xs font-semibold focus:outline-none ${isMore ? "bg-primary text-primary-foreground" : "bg-card text-foreground ring-1 ring-border"}`}
                   >
-                    Previous
-                  </button>
-                  <div className="px-2 text-xs font-semibold">
-                    {page} / {totalPages}
-                  </div>
-                  <button
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={page === totalPages}
-                    className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-semibold hover:bg-accent disabled:opacity-50"
-                  >
-                    Next
-                  </button>
-                </div>
+                    <option value="">{t("more")}</option>
+                    {moreTypes.map((tp) => (
+                      <option key={tp} value={tp}>
+                        {ACT_I18N[tp] ? t(ACT_I18N[tp]) : tp}
+                      </option>
+                    ))}
+                  </select>
+                ) : null;
+              })()}
+            </div>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as any)}
+              className="h-9 rounded-lg border border-border bg-card px-2 text-sm focus:border-primary focus:outline-none"
+            >
+              <option value="all">
+                {t("all")} — {t("status")}
+              </option>
+              <option value="pending">{t("pending")}</option>
+              <option value="in_progress">{t("inProgress")}</option>
+              <option value="done">{t("done")}</option>
+              <option value="cancelled">{t("cancelled")}</option>
+              <option value="delayed">{t("delayed")}</option>
+            </select>
+            <div className="ms-auto inline-flex items-center gap-1.5">
+              <button
+                onClick={handleExportToExcel}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[11px] font-semibold text-foreground hover:bg-accent"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {isAr ? "تصدير" : "Export"}
+              </button>
+              <div className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-secondary/60 px-3 text-[11px] font-semibold text-muted-foreground">
+                <Target className="h-3.5 w-3.5" /> {list.length} {t("matches")}
               </div>
             </div>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {grouped.map(([date, items]) => (
-            <div key={date}>
-              <div className="mb-2 flex items-center gap-3">
-                <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
-                  {dayLabel(date)}
-                </h3>
-                <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
-                  {date}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {items.length} item(s) ·{" "}
-                  {fmtH(items.reduce((s, a) => s + (a.estMinutes ?? 0), 0))} total
-                </span>
-                <div className="h-px flex-1 bg-border" />
-              </div>
-              <div className="space-y-2">
-                {items.map((a) => {
-                  const Icon = ICONS[a.type] ?? Circle;
-                  const SIcon = STATUS_ICON[a.status];
-                  const lead = leads.find((l) => l.id === a.leadId);
-                  const hasOwner = a.owner && a.owner !== "Unassigned";
-                  const displayName = hasOwner ? a.owner : (a.createdByName ?? "Unassigned");
-                  const displayPhoto = getOwnerPhoto(displayName, a.createdByPhoto);
-                  return (
-                    <div
-                      key={a.id}
-                      onClick={() =>
-                        navigate({
-                          to: "/admin/activities/$activityId",
-                          params: { activityId: a.id },
-                        })
-                      }
-                      className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-soft)] transition hover:border-primary/40 cursor-pointer"
-                    >
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                        <Icon className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-foreground">{a.title}</span>
-                          <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                            {ACT_I18N[a.type] ? t(ACT_I18N[a.type]) : a.type}
-                          </span>
-                          {a.estMinutes != null && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary ring-1 ring-primary/20">
-                              <Timer className="h-3 w-3" /> {fmtH(a.estMinutes)}
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                          {displayPhoto ? (
-                            <img
-                              src={displayPhoto}
-                              alt={`${displayName} avatar`}
-                              className="h-5 w-5 rounded-full object-cover"
-                            />
-                          ) : (
-                            <div
-                              role="img"
-                              aria-label={`${displayName} avatar`}
-                              className="flex h-5 w-5 items-center justify-center rounded-full bg-secondary text-[9px] font-bold text-foreground"
-                            >
-                              {displayName
-                                .split(" ")
-                                .map((w) => w[0])
-                                .join("")
-                                .slice(0, 2)}
+          </div>
+
+          {view === "table" ? (
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-soft)]">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[40px]"></TableHead>
+                      <TableHead>{t("title")}</TableHead>
+                      <TableHead>{t("owner")}</TableHead>
+                      <TableHead>{t("date")}</TableHead>
+                      <TableHead>{t("time")}</TableHead>
+                      <TableHead>{t("leads")}</TableHead>
+                      <TableHead>{t("status")}</TableHead>
+                      <TableHead>{t("pending_approval")}</TableHead>
+                      <TableHead className="text-right">{t("action")}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {paginated.map((a) => {
+                      const Icon = ICONS[a.type] ?? Circle;
+                      const SIcon = STATUS_ICON[a.status];
+                      const lead = leads.find((l) => l.id === a.leadId);
+                      const hasOwner = a.owner && a.owner !== "Unassigned";
+                      const displayName = hasOwner ? a.owner : (a.createdByName ?? "Unassigned");
+                      const displayPhoto = getOwnerPhoto(displayName, a.createdByPhoto);
+                      return (
+                        <TableRow
+                          key={a.id}
+                          onClick={() =>
+                            navigate({
+                              to: "/admin/activities/$activityId",
+                              params: { activityId: a.id },
+                            })
+                          }
+                          className="cursor-pointer"
+                        >
+                          <TableCell>
+                            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                              <Icon className="h-3.5 w-3.5" />
                             </div>
-                          )}
-                          <span>
-                            {displayName} · {a.time}
-                            {lead ? ` · ${lead.company}` : a.projectId ? ` · ${a.projectId}` : ""}
-                          </span>
-                          {a.presalesTeam && a.presalesTeam.length > 0 && (
-                            <div className="flex -space-x-1" title={t("presalesTeam")}>
-                              {a.presalesTeam.map((p) => (
-                                <div
-                                  key={p}
-                                  className="flex h-4 w-4 items-center justify-center rounded-full border border-card bg-secondary text-[8px] font-bold text-foreground"
-                                >
-                                  {p
+                          </TableCell>
+                          <TableCell>
+                            <div className="font-semibold text-foreground">{a.title}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {ACT_I18N[a.type] ? t(ACT_I18N[a.type]) : a.type}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              {displayPhoto ? (
+                                <img
+                                  src={displayPhoto}
+                                  alt=""
+                                  className="h-5 w-5 rounded-full object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-secondary text-[8px] font-bold text-foreground">
+                                  {displayName
                                     .split(" ")
                                     .map((w) => w[0])
                                     .join("")
                                     .slice(0, 2)}
                                 </div>
-                              ))}
+                              )}
+                              <span className="text-sm text-muted-foreground">{displayName}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {formatDate(a.dueDate)}
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">{a.time}</TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {lead?.company ?? a.projectId ?? "—"}
+                          </TableCell>
+                          <TableCell>
+                            <div
+                              className={`flex items-center gap-1.5 text-xs font-semibold ${STATUS_TONE[a.status]}`}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <SIcon className="h-3.5 w-3.5" />
+                              <select
+                                value={a.status}
+                                onChange={(e) =>
+                                  actions.setActivityStatus(a.id, e.target.value as ActivityStatus)
+                                }
+                                className={`bg-transparent text-xs font-semibold capitalize focus:outline-none cursor-pointer ${STATUS_TONE[a.status]}`}
+                              >
+                                <option value="pending">{t("actPostponed")}</option>
+                                <option value="in_progress">{t("inProgress")}</option>
+                                <option value="done">{t("actAttended")}</option>
+                                <option value="cancelled">{t("actNotAttended")}</option>
+                                <option value="delayed">{t("actDelayed")}</option>
+                              </select>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {a.approvalStatus === "pending" && (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                                {t("approvalPending")}
+                              </span>
+                            )}
+                            {a.approvalStatus === "approved" && (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                                {t("approvalApproved")}
+                              </span>
+                            )}
+                            {a.approvalStatus === "rejected" && (
+                              <span
+                                className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-700"
+                                title={a.rejectionReason}
+                              >
+                                {t("approvalRejected")}
+                              </span>
+                            )}
+                            {!a.approvalStatus && (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => setEditingActivity(a)}
+                                className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-[11px] font-semibold text-foreground hover:border-primary hover:bg-primary/5 hover:text-primary transition"
+                                title={isAr ? "تعديل النشاط" : "Edit Activity"}
+                              >
+                                <Pencil className="h-3 w-3 text-primary" />
+                                <span>{isAr ? "تعديل" : "Edit"}</span>
+                              </button>
+                              {a.approvalStatus === "pending" && canApprove && (
+                                <>
+                                  <button
+                                    onClick={() => {
+                                      actions.approveActivity(a.id);
+                                      toast.success(t("approvalApproved"));
+                                    }}
+                                    className="rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                                  >
+                                    {t("approveActivity")}
+                                  </button>
+                                  <button
+                                    onClick={() => setRejectFor({ id: a.id, title: a.title })}
+                                    className="rounded-md bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-rose-700"
+                                  >
+                                    {t("rejectActivity")}
+                                  </button>
+                                </>
+                              )}
+                              {a.status !== "done" && (
+                                <button
+                                  onClick={() => setReminderFor(a.id)}
+                                  className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary ring-1 ring-primary/20 hover:bg-primary/20"
+                                >
+                                  <Bell className="h-3 w-3" /> {t("remind")}
+                                </button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                    {list.length === 0 && (
+                      <TableRow>
+                        <TableCell
+                          colSpan={9}
+                          className="py-8 text-center text-sm text-muted-foreground"
+                        >
+                          {t("noActivitiesFilters")}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+              {totalPages > 1 && (
+                <div className="border-t border-border p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="text-xs text-muted-foreground">
+                      Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, list.length)} of{" "}
+                      {list.length} entries
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        disabled={page === 1}
+                        className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-semibold hover:bg-accent disabled:opacity-50"
+                      >
+                        Previous
+                      </button>
+                      <div className="px-2 text-xs font-semibold">
+                        {page} / {totalPages}
+                      </div>
+                      <button
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        disabled={page === totalPages}
+                        className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-semibold hover:bg-accent disabled:opacity-50"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {grouped.map(([date, items]) => (
+                <div key={date}>
+                  <div className="mb-2 flex items-center gap-3">
+                    <h3 className="font-display text-sm font-bold uppercase tracking-wider text-foreground">
+                      {dayLabel(date)}
+                    </h3>
+                    <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
+                      {date}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {items.length} item(s) ·{" "}
+                      {fmtH(items.reduce((s, a) => s + (a.estMinutes ?? 0), 0))} total
+                    </span>
+                    <div className="h-px flex-1 bg-border" />
+                  </div>
+                  <div className="space-y-2">
+                    {items.map((a) => {
+                      const Icon = ICONS[a.type] ?? Circle;
+                      const SIcon = STATUS_ICON[a.status];
+                      const lead = leads.find((l) => l.id === a.leadId);
+                      const hasOwner = a.owner && a.owner !== "Unassigned";
+                      const displayName = hasOwner ? a.owner : (a.createdByName ?? "Unassigned");
+                      const displayPhoto = getOwnerPhoto(displayName, a.createdByPhoto);
+                      return (
+                        <div
+                          key={a.id}
+                          onClick={() =>
+                            navigate({
+                              to: "/admin/activities/$activityId",
+                              params: { activityId: a.id },
+                            })
+                          }
+                          className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-soft)] transition hover:border-primary/40 cursor-pointer"
+                        >
+                          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                            <Icon className="h-4 w-4" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-foreground">{a.title}</span>
+                              <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                {ACT_I18N[a.type] ? t(ACT_I18N[a.type]) : a.type}
+                              </span>
+                              {a.estMinutes != null && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary ring-1 ring-primary/20">
+                                  <Timer className="h-3 w-3" /> {fmtH(a.estMinutes)}
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                              {displayPhoto ? (
+                                <img
+                                  src={displayPhoto}
+                                  alt={`${displayName} avatar`}
+                                  className="h-5 w-5 rounded-full object-cover"
+                                />
+                              ) : (
+                                <div
+                                  role="img"
+                                  aria-label={`${displayName} avatar`}
+                                  className="flex h-5 w-5 items-center justify-center rounded-full bg-secondary text-[9px] font-bold text-foreground"
+                                >
+                                  {displayName
+                                    .split(" ")
+                                    .map((w) => w[0])
+                                    .join("")
+                                    .slice(0, 2)}
+                                </div>
+                              )}
+                              <span>
+                                {displayName} · {a.time}
+                                {lead ? ` · ${lead.company}` : a.projectId ? ` · ${a.projectId}` : ""}
+                              </span>
+                              {a.presalesTeam && a.presalesTeam.length > 0 && (
+                                <div className="flex -space-x-1" title={t("presalesTeam")}>
+                                  {a.presalesTeam.map((p) => (
+                                    <div
+                                      key={p}
+                                      className="flex h-4 w-4 items-center justify-center rounded-full border border-card bg-secondary text-[8px] font-bold text-foreground"
+                                    >
+                                      {p
+                                        .split(" ")
+                                        .map((w) => w[0])
+                                        .join("")
+                                        .slice(0, 2)}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                            {a.notes && (
+                              <div className="mt-1 text-xs text-muted-foreground">📝 {a.notes}</div>
+                            )}
+                          </div>
+                          <div
+                            className={`flex items-center gap-1.5 text-xs font-semibold ${STATUS_TONE[a.status]}`}
+                          >
+                            <SIcon className="h-4 w-4" />
+                            <span className="capitalize">
+                              {a.status === "done"
+                                ? t("actAttended")
+                                : a.status === "cancelled"
+                                  ? t("actNotAttended")
+                                  : t("actPostponed")}
+                            </span>
+                          </div>
+                          {a.approvalStatus === "pending" && (
+                            <div className="flex items-center gap-1.5">
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                                {t("approvalPending")}
+                              </span>
+                              {canApprove && (
+                                <>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      actions.approveActivity(a.id);
+                                      toast.success(t("approvalApproved"));
+                                    }}
+                                    className="rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                                  >
+                                    {t("approveActivity")}
+                                  </button>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setRejectFor({ id: a.id, title: a.title });
+                                    }}
+                                    className="rounded-md bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-rose-700"
+                                  >
+                                    {t("rejectActivity")}
+                                  </button>
+                                </>
+                              )}
                             </div>
                           )}
-                        </div>
-                        {a.notes && (
-                          <div className="mt-1 text-xs text-muted-foreground">📝 {a.notes}</div>
-                        )}
-                      </div>
-                      <div
-                        className={`flex items-center gap-1.5 text-xs font-semibold ${STATUS_TONE[a.status]}`}
-                      >
-                        <SIcon className="h-4 w-4" />
-                        <span className="capitalize">
-                          {a.status === "done"
-                            ? t("actAttended")
-                            : a.status === "cancelled"
-                              ? t("actNotAttended")
-                              : t("actPostponed")}
-                        </span>
-                      </div>
-                      {a.approvalStatus === "pending" && (
-                        <div className="flex items-center gap-1.5">
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700">
-                            {t("approvalPending")}
-                          </span>
-                          {canApprove && (
-                            <>
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  actions.approveActivity(a.id);
-                                  toast.success(t("approvalApproved"));
-                                }}
-                                className="rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
-                              >
-                                {t("approveActivity")}
-                              </button>
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setRejectFor({ id: a.id, title: a.title });
-                                }}
-                                className="rounded-md bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-rose-700"
-                              >
-                                {t("rejectActivity")}
-                              </button>
-                            </>
+                          {a.approvalStatus === "rejected" && (
+                            <span
+                              className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-700"
+                              title={a.rejectionReason}
+                            >
+                              {t("approvalRejected")}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingActivity(a);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground hover:border-primary hover:bg-primary/5 hover:text-primary transition"
+                            title={isAr ? "تعديل النشاط" : "Edit Activity"}
+                          >
+                            <Pencil className="h-3 w-3 text-primary" /> {isAr ? "تعديل" : "Edit"}
+                          </button>
+                          {a.status !== "done" && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setReminderFor(a.id);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary ring-1 ring-primary/20 hover:bg-primary/20"
+                              title="Send reminder"
+                            >
+                              <Bell className="h-3.5 w-3.5" /> {t("remind")}
+                            </button>
+                          )}
+                          {a.status !== "done" && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                actions.setActivityStatus(a.id, "done");
+                              }}
+                              className={`rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100 ${isAdmin ? "" : "opacity-50 pointer-events-none"}`}
+                            >
+                              {t("markDone")}
+                            </button>
                           )}
                         </div>
-                      )}
-                      {a.approvalStatus === "rejected" && (
-                        <span
-                          className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-700"
-                          title={a.rejectionReason}
-                        >
-                          {t("approvalRejected")}
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingActivity(a);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground hover:border-primary hover:bg-primary/5 hover:text-primary transition"
-                        title={isAr ? "تعديل النشاط" : "Edit Activity"}
-                      >
-                        <Pencil className="h-3 w-3 text-primary" /> {isAr ? "تعديل" : "Edit"}
-                      </button>
-                      {a.status !== "done" && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setReminderFor(a.id);
-                          }}
-                          className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary ring-1 ring-primary/20 hover:bg-primary/20"
-                          title="Send reminder"
-                        >
-                          <Bell className="h-3.5 w-3.5" /> {t("remind")}
-                        </button>
-                      )}
-                      {a.status !== "done" && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            actions.setActivityStatus(a.id, "done");
-                          }}
-                          className={`rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100 ${isAdmin ? "" : "opacity-50 pointer-events-none"}`}
-                        >
-                          {t("markDone")}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-          {grouped.length === 0 && (
-            <div className="rounded-xl border border-dashed border-border bg-card p-12 text-center text-sm text-muted-foreground">
-              {t("noActivitiesFilters")}
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              {grouped.length === 0 && (
+                <div className="rounded-xl border border-dashed border-border bg-card p-12 text-center text-sm text-muted-foreground">
+                  {t("noActivitiesFilters")}
+                </div>
+              )}
             </div>
           )}
-        </div>
-      )}
         </>
       )}
 
